@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,6 +15,7 @@
       --accent: #1b6b46;
       --border: #dce5df;
     }
+
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0f1412;
@@ -24,7 +26,11 @@
         --border: #26332c;
       }
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       padding: 24px 16px 48px;
@@ -33,6 +39,7 @@
       color: var(--text);
       line-height: 1.6;
     }
+
     main {
       max-width: 760px;
       margin: 0 auto;
@@ -41,28 +48,35 @@
       border-radius: 18px;
       padding: 28px 24px;
     }
+
     h1 {
       margin: 0 0 6px;
       font-size: 26px;
       color: var(--accent);
     }
+
     .updated {
       margin: 0 0 22px;
       font-size: 13px;
       color: var(--muted);
     }
+
     h2 {
       margin: 24px 0 8px;
       font-size: 18px;
     }
-    p, li {
+
+    p,
+    li {
       font-size: 15px;
       color: var(--text);
     }
+
     ul {
       padding-left: 20px;
       margin: 8px 0;
     }
+
     .callout {
       padding: 12px 14px;
       border-left: 4px solid var(--accent);
@@ -71,52 +85,73 @@
       margin: 16px 0;
       font-size: 14px;
     }
-    a { color: var(--accent); }
+
+    a {
+      color: var(--accent);
+    }
   </style>
 </head>
+
 <body>
   <main>
     <h1>Privacy Policy — Finzo</h1>
     <p class="updated">Effective Date: December 7, 2026 &middot; Package ID: <code>com.finzo.app</code></p>
 
     <div class="callout">
-      <strong>Summary:</strong> Finzo is an offline-first personal finance and budget app. Your expenses, accounts, budgets, Excel/CSV imports, scanned receipts, and optional payment notification captures stay strictly on your device. No financial or notification data is sold, shared, or uploaded to third-party servers.
+      <strong>Summary:</strong> Finzo is an offline-first personal finance and budget app. Your expenses, accounts,
+      budgets, Excel/CSV imports, scanned receipts, and optional payment notification captures stay strictly on your
+      device. No financial or notification data is sold, shared, or uploaded to third-party servers.
     </div>
 
     <h2>1. Data Processed Locally on Your Device</h2>
     <p>All financial data entered or imported into Finzo is stored locally in on-device storage:</p>
     <ul>
-      <li><strong>Manual &amp; Itemized Records:</strong> Transactions, sub-item breakdowns, accounts, categories, budgets, recurring rules, and optional 4-digit PIN lock hashes remain locally on your device.</li>
-      <li><strong>Bank Statement Imports &amp; Exports:</strong> Excel (<code>.xlsx</code>, <code>.xls</code>, <code>.ods</code>), CSV files, PDF reports, and JSON backups are parsed and generated locally offline.</li>
-      <li><strong>Shared Receipt Image OCR:</strong> When you explicitly share a receipt screenshot to Finzo, text recognition runs on-device via Google ML Kit (<code>com.google.mlkit:text-recognition</code>) without uploading the image to external servers.</li>
+      <li><strong>Manual &amp; Itemized Records:</strong> Transactions, sub-item breakdowns, accounts, categories,
+        budgets, recurring rules, and optional 4-digit PIN lock hashes remain locally on your device.</li>
+      <li><strong>Bank Statement Imports &amp; Exports:</strong> Excel (<code>.xlsx</code>, <code>.xls</code>,
+        <code>.ods</code>), CSV files, PDF reports, and JSON backups are parsed and generated locally offline.</li>
+      <li><strong>Shared Receipt Image OCR:</strong> When you explicitly share a receipt screenshot to Finzo, text
+        recognition runs on-device via Google ML Kit (<code>com.google.mlkit:text-recognition</code>) without uploading
+        the image to external servers.</li>
     </ul>
 
     <h2>2. Optional Android Permissions &amp; Prominent Disclosure</h2>
-    <p>Finzo is 100% usable without granting background permissions. If you choose to enable automated capture in <strong>Settings</strong>, an explicit disclosure dialog is presented before opening Android system settings:</p>
+    <p>Finzo is 100% usable without granting background permissions. If you choose to enable automated capture in
+      <strong>Settings</strong>, an explicit disclosure dialog is presented before opening Android system settings:</p>
     <ul>
-      <li><strong>Notification Access (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>):</strong> Used solely to read incoming payment/bank notification text on your device so Finzo can pre-fill expense or income drafts locally. Personal chats, social apps, and non-financial alerts are ignored. Finzo does <strong>not</strong> request or read SMS permissions (<code>READ_SMS</code> / <code>RECEIVE_SMS</code>).</li>
-      <li><strong>Display Over Other Apps (<code>SYSTEM_ALERT_WINDOW</code>) &amp; Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used optionally to display a compact Save / Edit / Dismiss confirmation popup when a transaction alert is captured. No screen content from other apps is recorded.</li>
+      <li><strong>Notification Access (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>):</strong> Used solely to read
+        incoming payment/bank notification text on your device so Finzo can pre-fill expense or income drafts locally.
+        Personal chats, social apps, and non-financial alerts are ignored. Finzo does <strong>not</strong> request or
+        read SMS permissions (<code>READ_SMS</code> / <code>RECEIVE_SMS</code>).</li>
+      <li><strong>Display Over Other Apps (<code>SYSTEM_ALERT_WINDOW</code>) &amp; Notifications
+          (<code>POST_NOTIFICATIONS</code>):</strong> Used optionally to display a compact Save / Edit / Dismiss
+        confirmation popup when a transaction alert is captured. No screen content from other apps is recorded.</li>
     </ul>
     <p>You can pause or revoke any permission at any time from Finzo Settings or Android System Settings.</p>
 
     <h2>3. No Data Sharing, Selling, or Advertising</h2>
     <ul>
       <li>Finzo does <strong>not</strong> display third-party ads or integrate ad tracking SDKs.</li>
-      <li>Finzo does <strong>not</strong> upload, sell, rent, or share your financial records, receipt scans, or notification content with any third party.</li>
+      <li>Finzo does <strong>not</strong> upload, sell, rent, or share your financial records, receipt scans, or
+        notification content with any third party.</li>
     </ul>
 
     <h2>4. Data Deletion</h2>
-    <p>Because your data resides on your device, you can clear records individually, by day, by month/period inside the app, restore a backup, or permanently delete all local app data by uninstalling Finzo.</p>
+    <p>Because your data resides on your device, you can clear records individually, by day, by month/period inside the
+      app, restore a backup, or permanently delete all local app data by uninstalling Finzo.</p>
 
     <h2>5. Children's Privacy</h2>
-    <p>Finzo is intended for general financial management by adults (18+) and does not knowingly collect personal information from children.</p>
+    <p>Finzo is intended for general financial management by adults (18+) and does not knowingly collect personal
+      information from children.</p>
 
     <h2>6. Contact &amp; Support</h2>
     <p>
       If you have questions about this Privacy Policy or Finzo, please contact:<br />
-      <strong>Email:</strong> <a href="mailto:YOUR_SUPPORT_EMAIL@gmail.com">YOUR_SUPPORT_EMAIL@gmail.com</a><br />
-      <strong>Project Support:</strong> <a href="https://github.com/sasikumar-stackdev/Finzo-Expense-Tracker/issues">github.com/sasikumar-stackdev/Finzo-Expense-Tracker/issues</a>
+      <strong>Email:</strong> <a href="mailto:sasikumar.stackdev@gmail.com">sasikumar.stackdev@gmail.com</a><br />
+      <strong>Project Support:</strong> <a
+        href="https://github.com/sasikumar-stackdev/Finzo-Expense-Tracker/issues">github.com/sasikumar-stackdev/Finzo-Expense-Tracker/issues</a>
     </p>
   </main>
 </body>
+
 </html>
