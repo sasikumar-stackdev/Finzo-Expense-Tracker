@@ -1,0 +1,285 @@
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
+@import '@ionic/angular/css/core.css';
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/display.css';
+@import '@ionic/angular/css/padding.css';
+@import '@ionic/angular/css/float-elements.css';
+@import '@ionic/angular/css/text-alignment.css';
+@import '@ionic/angular/css/text-transformation.css';
+@import '@ionic/angular/css/flex-utils.css';
+@import '@ionic/angular/css/palettes/dark.class.css';
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--mm-font-sans);
+  background: var(--mm-bg);
+  color: var(--mm-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+@keyframes mmPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mmCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mmPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mm-card {
+  background: var(--mm-surface);
+  border: 1px solid var(--mm-border);
+  border-radius: 16px;
+  box-shadow: var(--mm-shadow-sm);
+  transition: transform 0.18s var(--mm-ease), box-shadow 0.18s var(--mm-ease), border-color 0.18s var(--mm-ease);
+}
+
+.mm-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--mm-shadow-md);
+  border-color: color-mix(in srgb, var(--ion-color-primary) 40%, var(--mm-border));
+}
+
+.mm-num {
+  font-family: var(--mm-font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.mm-amount-income {
+  color: var(--mm-income);
+  font-weight: 700;
+  font-family: var(--mm-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-amount-expense {
+  color: var(--mm-expense);
+  font-weight: 700;
+  font-family: var(--mm-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-amount-transfer {
+  color: var(--mm-transfer);
+  font-weight: 700;
+  font-family: var(--mm-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-muted {
+  color: var(--mm-text-muted);
+}
+
+ion-split-pane {
+  --side-width: 256px;
+  --side-max-width: 276px;
+  --border: 1px solid var(--mm-border);
+}
+
+ion-toolbar {
+  --background: var(--mm-header-bg);
+  --color: var(--mm-header-text);
+  --border-width: 0 !important;
+  --min-height: 54px;
+  --padding-start: 10px;
+  --padding-end: 10px;
+  font-family: var(--mm-font-sans);
+  font-weight: 700;
+}
+
+ion-title {
+  font-family: var(--mm-font-sans);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  padding-inline: 8px;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+ion-toolbar ion-buttons {
+  align-items: center;
+}
+
+ion-toolbar ion-button {
+  font-family: var(--mm-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+ion-modal ion-toolbar ion-buttons {
+  position: relative;
+  z-index: 2;
+}
+
+ion-modal ion-toolbar ion-title {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding-inline: 92px;
+  text-align: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+ion-segment {
+  background: var(--mm-surface-elevated);
+  border: 1px solid var(--mm-border);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+
+ion-segment-button {
+  --color: var(--mm-text-muted);
+  --color-checked: #ffffff;
+  --background-checked: var(--ion-color-primary);
+  --indicator-color: transparent;
+  --indicator-height: 0px;
+  --padding-start: 8px;
+  --padding-end: 8px;
+  --padding-top: 4px;
+  --padding-bottom: 4px;
+  --border-radius: 9px;
+  border-radius: 9px;
+  min-width: 0;
+  min-height: 34px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  transition: background-color 0.18s var(--mm-ease), color 0.18s var(--mm-ease);
+}
+
+ion-segment-button::part(native) {
+  min-height: 34px;
+  padding: 4px 6px;
+}
+
+ion-segment-button.segment-button-checked {
+  background: var(--ion-color-primary);
+  color: #ffffff;
+}
+
+:root.ion-palette-dark ion-segment-button {
+  --color: #cbd5e1;
+  --color-checked: #ffffff;
+}
+
+:root.ion-palette-dark ion-tab-button {
+  --color: #9aa4b2;
+  --color-selected: var(--mm-accent-readable);
+}
+
+:root.ion-palette-dark .period-bar ion-button {
+  --color: var(--mm-text);
+}
+
+.page-outlet-host>*:not(router-outlet) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  animation: mmPageEnter 0.24s var(--mm-ease) both;
+}
+
+.ion-page-hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+ion-modal.finzo-confirm-modal {
+  --width: min(92vw, 440px);
+  --height: auto;
+  --max-height: 88vh;
+  --border-radius: 20px;
+  --box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+
+@media (min-width: 768px) {
+  .mm-mobile-only,
+  ion-buttons:has(> .mm-mobile-only:only-child) {
+    display: none !important;
+  }
+
+  ion-modal {
+    --width: min(94vw, 620px);
+    --height: min(90vh, 760px);
+    --border-radius: 20px;
+    --box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+  }
+}
+
+@media (max-width: 767px) {
+  .mm-desktop-only {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,175 @@
+export type TransactionType = 'income' | 'expense' | 'transfer';
+export type CategoryType = 'income' | 'expense';
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type CurrencyPosition = 'prefix' | 'suffix';
+export type PeriodGranularity = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom' | 'all';
+export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type CaptureSource = 'notification' | 'recurring' | 'webhook' | 'csv';
+export type CaptureConfidence = 'high' | 'medium' | 'low';
+
+export interface SyncableEntity {
+  id: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export interface Account extends SyncableEntity {
+  name: string;
+  icon: string;
+  color: string;
+  initialBalanceMinor: number;
+  includeInTotal: boolean;
+  sortOrder: number;
+}
+
+export interface Category extends SyncableEntity {
+  name: string;
+  type: CategoryType;
+  icon: string;
+  color: string;
+  sortOrder: number;
+}
+
+export interface TransactionLineItem {
+  id: string;
+  title: string;
+  amountMinor: number;
+  quantity?: number;
+  note?: string;
+}
+
+export interface Transaction extends SyncableEntity {
+  type: TransactionType;
+  amountMinor: number;
+  accountId: string;
+  toAccountId: string | null;
+  categoryId: string | null;
+  note: string;
+  occurredAt: string;
+  items?: TransactionLineItem[];
+}
+
+export interface Budget extends SyncableEntity {
+  categoryId: string;
+  monthKey: string; // YYYY-MM
+  limitMinor: number;
+}
+
+export interface AppSettings {
+  currencyCode: string;
+  currencySymbol: string;
+  currencyPosition: CurrencyPosition;
+  decimalPlaces: number;
+  themeMode: ThemeMode;
+  accentColor: string;
+  firstDayOfMonth: number;
+  firstDayOfWeek: number; // 0 = Sunday, 1 = Monday
+  passcodeHash: string | null;
+  biometricEnabled: boolean;
+  reminderEnabled: boolean;
+  reminderTime: string; // HH:mm
+  lastSyncAt: string | null;
+  autoCaptureEnabled?: boolean;
+  autoPostCaptured?: boolean;
+  capturePopupEnabled?: boolean;
+  defaultCaptureAccountId?: string | null;
+}
+
+export interface RecurringRule extends SyncableEntity {
+  type: TransactionType;
+  amountMinor: number;
+  accountId: string;
+  toAccountId: string | null;
+  categoryId: string | null;
+  note: string;
+  frequency: RecurringFrequency;
+  nextRunAt: string;
+  autoCreate: boolean;
+  isActive: boolean;
+}
+
+export interface CapturedDraft {
+  id: string;
+  source: CaptureSource;
+  rawText: string;
+  type: TransactionType;
+  amountMinor: number;
+  accountId: string;
+  toAccountId: string | null;
+  categoryId: string | null;
+  merchant: string;
+  note: string;
+  occurredAt: string;
+  dedupeHash: string;
+  confidence: CaptureConfidence;
+  createdAt: string;
+}
+
+export interface CaptureIngestRequest {
+  text?: string;
+  source?: CaptureSource;
+  type?: TransactionType;
+  amount?: number;
+  merchant?: string;
+  accountName?: string;
+  categoryName?: string;
+  note?: string;
+  occurredAt?: string;
+}
+
+export interface CaptureIngestResponse {
+  captured: boolean;
+  duplicate: boolean;
+  reason?: string;
+  transaction?: Transaction;
+}
+
+export interface BackupPayload {
+  version: number;
+  exportedAt: string;
+  settings: AppSettings;
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  budgets: Budget[];
+  recurringRules?: RecurringRule[];
+}
+
+export interface SyncChangeSet {
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  budgets: Budget[];
+}
+
+export interface SyncPushRequest {
+  deviceId: string;
+  changes: SyncChangeSet;
+}
+
+export interface SyncPushResponse {
+  serverTime: string;
+  appliedCounts: {
+    accounts: number;
+    categories: number;
+    transactions: number;
+    budgets: number;
+  };
+}
+
+export interface SyncPullResponse {
+  serverTime: string;
+  changes: SyncChangeSet;
+}
+
+export interface AuthUserDto {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  refreshToken: string;
+  user: AuthUserDto;
+}

@@ -1,0 +1,25 @@
+{
+  "name": "finzo-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@finzo/shared",
+    "dev:client": "npm run build:shared && npm run start --workspace=@finzo/client",
+    "build:client": "npm run build:shared && npm run build --workspace=@finzo/client",
+    "test:shared": "npm run test --workspace=@finzo/shared",
+    "test:client": "npm run test --workspace=@finzo/client",
+    "dev:server": "npm run build:shared && npm run dev --workspace=@finzo/server",
+    "build:server": "npm run build:shared && npm run build --workspace=@finzo/server",
+    "test:server": "npm run build:shared && npm run test --workspace=@finzo/server",
+    "desktop:dev": "npm run build:shared && npm run desktop:dev --workspace=@finzo/client",
+    "desktop:exe": "npm run build:shared && npm run desktop:exe --workspace=@finzo/client",
+    "mobile:sync": "npm run build:shared && npm run mobile:sync --workspace=@finzo/client",
+    "mobile:open:android": "npm run mobile:open:android --workspace=@finzo/client",
+    "mobile:apk": "npm run build:shared && npm run mobile:apk --workspace=@finzo/client",
+    "mobile:apk:release": "npm run build:shared && npm run mobile:apk:release --workspace=@finzo/client",
+    "mobile:aab": "npm run build:shared && npm run mobile:aab --workspace=@finzo/client"
+  }
+}

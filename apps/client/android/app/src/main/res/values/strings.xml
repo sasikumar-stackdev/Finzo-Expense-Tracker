@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Finzo</string>
+    <string name="title_activity_main">Finzo</string>
+    <string name="package_name">com.finzo.app</string>
+    <string name="custom_url_scheme">com.finzo.app</string>
+    <string name="widget_summary_description">Today and monthly spending summary with quick-add actions</string>
+    <string name="widget_quick_add_description">Compact quick-add bar for Expense, Income, and Transfer</string>
+</resources>

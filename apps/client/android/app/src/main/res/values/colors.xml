@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="finzo_primary">#1B6B46</color>
+    <color name="finzo_surface">#FFFFFF</color>
+    <color name="finzo_surface_elevated">#F3F5F4</color>
+    <color name="finzo_border">#DFE4E0</color>
+    <color name="finzo_text">#141A16</color>
+    <color name="finzo_text_muted">#5D6860</color>
+    <color name="finzo_income">#1B7F4B</color>
+    <color name="finzo_expense">#C92A2A</color>
+    <color name="finzo_transfer">#1565C0</color>
+    <color name="finzo_income_tint">#E8F5EE</color>
+    <color name="finzo_expense_tint">#FDECEC</color>
+    <color name="finzo_transfer_tint">#EAF2FE</color>
+</resources>

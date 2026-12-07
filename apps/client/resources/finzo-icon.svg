@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#1B6B46" />
+  <!-- Geometric Finzo "F" + Ledger Bars + Mint Growth Accent -->
+  <rect x="272" y="228" width="116" height="568" rx="58" fill="#FFFFFF" />
+  <rect x="272" y="228" width="480" height="116" rx="58" fill="#FFFFFF" />
+  <rect x="272" y="438" width="356" height="112" rx="56" fill="#FFFFFF" />
+  <!-- Bottom-right upward growth accent bar + mint coin -->
+  <rect x="524" y="656" width="110" height="140" rx="55" fill="#34D399" />
+  <circle cx="712" cy="726" r="64" fill="#A7F3D0" />
+</svg>
