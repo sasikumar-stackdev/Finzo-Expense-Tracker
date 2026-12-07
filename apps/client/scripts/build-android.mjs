@@ -110,9 +110,18 @@ if (result.status !== 0) {
   process.exit(result.status ?? 1);
 }
 
+const hasKeystoreProps = existsSync(path.join(androidDir, 'keystore.properties'));
 const outputHints = {
   assembleDebug: path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'Finzo-debug.apk'),
-  assembleRelease: path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'Finzo-release-unsigned.apk'),
+  assembleRelease: path.join(
+    androidDir,
+    'app',
+    'build',
+    'outputs',
+    'apk',
+    'release',
+    hasKeystoreProps ? 'Finzo-release.apk' : 'Finzo-release-unsigned.apk'
+  ),
   bundleRelease: path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'Finzo-release.aab')
 };
 

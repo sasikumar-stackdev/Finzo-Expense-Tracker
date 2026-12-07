@@ -1,5 +1,16 @@
 apply plugin: 'com.android.application'
 
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasReleaseKeystore = false
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    def storePath = keystoreProperties['storeFile']?.toString()?.trim()
+    def storePwd = keystoreProperties['storePassword']?.toString()?.trim()
+    def keyPwd = keystoreProperties['keyPassword']?.toString()?.trim()
+    hasReleaseKeystore = storePath && file(storePath).exists() && storePwd && storePwd != 'YOUR_STORE_PASSWORD' && keyPwd && keyPwd != 'YOUR_KEY_PASSWORD'
+}
+
 base {
     archivesName = "Finzo"
 }
@@ -20,10 +31,23 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

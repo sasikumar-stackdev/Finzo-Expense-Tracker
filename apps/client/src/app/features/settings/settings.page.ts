@@ -21,6 +21,10 @@ import { FinanceStore } from '../../core/finance.store';
 import { PinService } from '../../core/pin.service';
 // import { SyncClientService } from '../../core/sync-client.service';
 import { ACCENT_PRESETS } from '../../core/theme.service';
+import {
+  DisclosurePermissionMode,
+  PermissionDisclosureModalComponent
+} from '../../shared/permission-disclosure-modal.component';
 import { ImportModalComponent } from '../import-modal/import-modal.component';
 import { RecurringModalComponent } from '../recurring/recurring-modal.component';
 
@@ -207,7 +211,7 @@ import { RecurringModalComponent } from '../recurring/recurring-modal.component'
 
             @if (autoCapture.isAndroid) {
               @if (!autoCapture.permissionGranted()) {
-                <ion-button (click)="autoCapture.openNotificationAccessSettings()">
+                <ion-button (click)="requestNotificationAccessWithDisclosure()">
                   Grant Notification Access
                 </ion-button>
               } @else {
@@ -222,7 +226,7 @@ import { RecurringModalComponent } from '../recurring/recurring-modal.component'
               <ion-button
                 fill="outline"
                 [color]="autoCapture.overlayGranted() ? 'success' : 'primary'"
-                (click)="autoCapture.openOverlaySettings()"
+                (click)="requestOverlayAccessWithDisclosure()"
               >
                 {{ autoCapture.overlayGranted() ? 'Over-App Popup: ON' : 'Allow Over-App Popup' }}
               </ion-button>
@@ -645,6 +649,35 @@ export class SettingsPage {
   async toggleCapturePopup(): Promise<void> {
     const next = !(this.store.settings().capturePopupEnabled ?? true);
     await this.store.updateSettings({ capturePopupEnabled: next });
+  }
+
+  async requestNotificationAccessWithDisclosure(): Promise<void> {
+    const accepted = await this.presentPermissionDisclosure('notifications');
+    if (accepted) {
+      await this.autoCapture.openNotificationAccessSettings();
+    }
+  }
+
+  async requestOverlayAccessWithDisclosure(): Promise<void> {
+    if (this.autoCapture.overlayGranted()) {
+      await this.autoCapture.openOverlaySettings();
+      return;
+    }
+    const accepted = await this.presentPermissionDisclosure('overlay');
+    if (accepted) {
+      await this.autoCapture.openOverlaySettings();
+    }
+  }
+
+  private async presentPermissionDisclosure(mode: DisclosurePermissionMode): Promise<boolean> {
+    const modal = await this.modalCtrl.create({
+      component: PermissionDisclosureModalComponent,
+      cssClass: 'finzo-confirm-modal',
+      componentProps: { mode }
+    });
+    await modal.present();
+    const { role } = await modal.onDidDismiss();
+    return role === 'confirm';
   }
 
   async requestBannerPermission(): Promise<void> {
