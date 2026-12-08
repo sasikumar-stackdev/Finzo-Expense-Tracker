@@ -1,0 +1,991 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import {
+  Account,
+  advanceRecurringIsoDate,
+  AppSettings,
+  BackupPayload,
+  Budget,
+  CapturedDraft,
+  CaptureSource,
+  Category,
+  CategoryType,
+  computeDedupeHash,
+  computeLineItemsTotalMinor,
+  DateRange,
+  formatMinorAmount,
+  formatPeriodLabel,
+  getMonthKey,
+  getPeriodRange,
+  matchAccountForText,
+  matchCategoryForText,
+  normalizeLineItems,
+  parseTransactionText,
+  PeriodGranularity,
+  RecurringFrequency,
+  RecurringRule,
+  shiftPeriodAnchor,
+  SyncChangeSet,
+  Transaction,
+  TransactionLineItem,
+  TransactionType
+} from '@fynvo/shared';
+import { createDefaultSettings, createSeedAccounts, createSeedCategories, createUuid } from './seed';
+import { StorageService } from './storage.service';
+import { ThemeService } from './theme.service';
+
+export interface AccountWithBalance extends Account {
+  balanceMinor: number;
+  transactionCount: number;
+}
+
+export interface CategoryBreakdownItem {
+  category: Category;
+  totalMinor: number;
+  percentage: number;
+  transactionCount: number;
+}
+
+export interface BudgetProgressItem {
+  budget: Budget | null;
+  category: Category;
+  limitMinor: number;
+  spentMinor: number;
+  remainingMinor: number;
+  ratio: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class FinanceStore {
+  private readonly storage = inject(StorageService);
+  private readonly theme = inject(ThemeService);
+
+  private readonly _initialized = signal(false);
+  private readonly _accounts = signal<Account[]>([]);
+  private readonly _categories = signal<Category[]>([]);
+  private readonly _transactions = signal<Transaction[]>([]);
+  private readonly _budgets = signal<Budget[]>([]);
+  private readonly _recurringRules = signal<RecurringRule[]>([]);
+  private readonly _capturedDrafts = signal<CapturedDraft[]>([]);
+  private readonly _settings = signal<AppSettings>(createDefaultSettings());
+
+  readonly periodGranularity = signal<PeriodGranularity>('monthly');
+  readonly periodAnchor = signal<Date>(new Date());
+  readonly customRange = signal<DateRange | undefined>(undefined);
+  readonly searchQuery = signal<string>('');
+  readonly filterAccountId = signal<string | null>(null);
+  readonly filterCategoryId = signal<string | null>(null);
+  readonly filterType = signal<TransactionType | null>(null);
+
+  readonly initialized = this._initialized.asReadonly();
+  readonly settings = this._settings.asReadonly();
+
+  readonly allAccountsRaw = this._accounts.asReadonly();
+  readonly allCategoriesRaw = this._categories.asReadonly();
+  readonly allTransactionsRaw = this._transactions.asReadonly();
+  readonly allBudgetsRaw = this._budgets.asReadonly();
+
+  readonly activeAccounts = computed(() =>
+    this._accounts()
+      .filter((a) => !a.deletedAt)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+  );
+
+  readonly activeCategories = computed(() =>
+    this._categories()
+      .filter((c) => !c.deletedAt)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+  );
+
+  readonly expenseCategories = computed(() => this.activeCategories().filter((c) => c.type === 'expense'));
+  readonly incomeCategories = computed(() => this.activeCategories().filter((c) => c.type === 'income'));
+
+  readonly activeTransactions = computed(() =>
+    this._transactions()
+      .filter((t) => !t.deletedAt)
+      .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime())
+  );
+
+  readonly activeBudgets = computed(() => this._budgets().filter((b) => !b.deletedAt));
+
+  readonly activeRecurringRules = computed(() =>
+    this._recurringRules()
+      .filter((r) => !r.deletedAt)
+      .sort((a, b) => new Date(a.nextRunAt).getTime() - new Date(b.nextRunAt).getTime())
+  );
+
+  readonly pendingDrafts = computed(() =>
+    [...this._capturedDrafts()].sort(
+      (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime()
+    )
+  );
+
+  readonly activePeriodRange = computed(() =>
+    getPeriodRange(
+      this.periodAnchor(),
+      this.periodGranularity(),
+      this._settings().firstDayOfWeek,
+      this.customRange()
+    )
+  );
+
+  readonly periodLabel = computed(() =>
+    formatPeriodLabel(
+      this.periodAnchor(),
+      this.periodGranularity(),
+      this._settings().firstDayOfWeek,
+      this.customRange()
+    )
+  );
+
+  readonly periodTransactions = computed(() => {
+    const range = this.activePeriodRange();
+    const list = this.activeTransactions();
+    if (!range) return list;
+    const startMs = range.start.getTime();
+    const endMs = range.end.getTime();
+    return list.filter((t) => {
+      const ts = new Date(t.occurredAt).getTime();
+      return ts >= startMs && ts <= endMs;
+    });
+  });
+
+  readonly filteredPeriodTransactions = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    const accountFilter = this.filterAccountId();
+    const categoryFilter = this.filterCategoryId();
+    const typeFilter = this.filterType();
+
+    const accountMap = new Map(this.activeAccounts().map((a) => [a.id, a]));
+    const categoryMap = new Map(this.activeCategories().map((c) => [c.id, c]));
+
+    return this.periodTransactions().filter((t) => {
+      if (typeFilter && t.type !== typeFilter) return false;
+      if (accountFilter && t.accountId !== accountFilter && t.toAccountId !== accountFilter) return false;
+      if (categoryFilter && t.categoryId !== categoryFilter) return false;
+      if (query) {
+        const catName = t.categoryId ? categoryMap.get(t.categoryId)?.name.toLowerCase() ?? '' : 'transfer';
+        const accName = accountMap.get(t.accountId)?.name.toLowerCase() ?? '';
+        const toAccName = t.toAccountId ? accountMap.get(t.toAccountId)?.name.toLowerCase() ?? '' : '';
+        const note = t.note.toLowerCase();
+        const amountStr = String(t.amountMinor / Math.pow(10, this._settings().decimalPlaces));
+        if (
+          !catName.includes(query) &&
+          !accName.includes(query) &&
+          !toAccName.includes(query) &&
+          !note.includes(query) &&
+          !amountStr.includes(query)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  });
+
+  readonly periodTotals = computed(() => {
+    let incomeMinor = 0;
+    let expenseMinor = 0;
+    for (const tx of this.filteredPeriodTransactions()) {
+      if (tx.type === 'income') incomeMinor += tx.amountMinor;
+      else if (tx.type === 'expense') expenseMinor += tx.amountMinor;
+    }
+    return {
+      incomeMinor,
+      expenseMinor,
+      netMinor: incomeMinor - expenseMinor
+    };
+  });
+
+  readonly accountsWithBalances = computed<AccountWithBalance[]>(() => {
+    const balances = new Map<string, number>();
+    const counts = new Map<string, number>();
+
+    for (const acc of this.activeAccounts()) {
+      balances.set(acc.id, acc.initialBalanceMinor);
+      counts.set(acc.id, 0);
+    }
+
+    for (const tx of this.activeTransactions()) {
+      counts.set(tx.accountId, (counts.get(tx.accountId) ?? 0) + 1);
+      if (tx.type === 'income') {
+        balances.set(tx.accountId, (balances.get(tx.accountId) ?? 0) + tx.amountMinor);
+      } else if (tx.type === 'expense') {
+        balances.set(tx.accountId, (balances.get(tx.accountId) ?? 0) - tx.amountMinor);
+      } else if (tx.type === 'transfer') {
+        balances.set(tx.accountId, (balances.get(tx.accountId) ?? 0) - tx.amountMinor);
+        if (tx.toAccountId) {
+          balances.set(tx.toAccountId, (balances.get(tx.toAccountId) ?? 0) + tx.amountMinor);
+          counts.set(tx.toAccountId, (counts.get(tx.toAccountId) ?? 0) + 1);
+        }
+      }
+    }
+
+    return this.activeAccounts().map((acc) => ({
+      ...acc,
+      balanceMinor: balances.get(acc.id) ?? acc.initialBalanceMinor,
+      transactionCount: counts.get(acc.id) ?? 0
+    }));
+  });
+
+  readonly totalNetWorthMinor = computed(() =>
+    this.accountsWithBalances()
+      .filter((a) => a.includeInTotal)
+      .reduce((sum, a) => sum + a.balanceMinor, 0)
+  );
+
+  readonly activeMonthKey = computed(() => getMonthKey(this.periodAnchor()));
+
+  readonly budgetProgress = computed<BudgetProgressItem[]>(() => {
+    const monthKey = this.activeMonthKey();
+    const budgetsForMonth = new Map(
+      this.activeBudgets()
+        .filter((b) => b.monthKey === monthKey)
+        .map((b) => [b.categoryId, b])
+    );
+
+    const spentByCategory = new Map<string, number>();
+    for (const tx of this.activeTransactions()) {
+      if (tx.type !== 'expense' || !tx.categoryId) continue;
+      const txMonth = getMonthKey(new Date(tx.occurredAt));
+      if (txMonth !== monthKey) continue;
+      spentByCategory.set(tx.categoryId, (spentByCategory.get(tx.categoryId) ?? 0) + tx.amountMinor);
+    }
+
+    return this.expenseCategories().map((category) => {
+      const budget = budgetsForMonth.get(category.id) ?? null;
+      const limitMinor = budget?.limitMinor ?? 0;
+      const spentMinor = spentByCategory.get(category.id) ?? 0;
+      const remainingMinor = limitMinor - spentMinor;
+      const ratio = limitMinor > 0 ? spentMinor / limitMinor : 0;
+      return {
+        budget,
+        category,
+        limitMinor,
+        spentMinor,
+        remainingMinor,
+        ratio
+      };
+    });
+  });
+
+  async init(): Promise<void> {
+    if (this._initialized()) return;
+
+    const [accounts, categories, transactions, budgets, recurringRules, capturedDrafts, savedSettings] =
+      await Promise.all([
+        this.storage.getAll<Account>('accounts'),
+        this.storage.getAll<Category>('categories'),
+        this.storage.getAll<Transaction>('transactions'),
+        this.storage.getAll<Budget>('budgets'),
+        this.storage.getAll<RecurringRule>('recurring_rules'),
+        this.storage.getAll<CapturedDraft>('captured_drafts'),
+        this.storage.getSettings()
+      ]);
+
+    const nowIso = new Date().toISOString();
+    let finalAccounts = accounts;
+    let finalCategories = categories;
+
+    if (accounts.length === 0) {
+      finalAccounts = createSeedAccounts(nowIso);
+      await this.storage.putMany('accounts', finalAccounts);
+    }
+
+    if (categories.length === 0) {
+      finalCategories = createSeedCategories(nowIso);
+      await this.storage.putMany('categories', finalCategories);
+    }
+
+    const finalSettings = { ...createDefaultSettings(), ...savedSettings };
+    if (!savedSettings) {
+      await this.storage.saveSettings(finalSettings);
+    }
+
+    this._accounts.set(finalAccounts);
+    this._categories.set(finalCategories);
+    this._transactions.set(transactions);
+    this._budgets.set(budgets);
+    this._recurringRules.set(recurringRules);
+    this._capturedDrafts.set(capturedDrafts);
+    this._settings.set(finalSettings);
+    this.theme.applyMode(finalSettings.themeMode, finalSettings.accentColor);
+    this._initialized.set(true);
+
+    await this.processDueRecurringRules();
+  }
+
+  formatMoney(amountMinor: number, showPlusSign = false): string {
+    const s = this._settings();
+    return formatMinorAmount(amountMinor, {
+      symbol: s.currencySymbol,
+      position: s.currencyPosition,
+      decimalPlaces: s.decimalPlaces,
+      currencyCode: s.currencyCode,
+      showPlusSign
+    });
+  }
+
+  shiftPeriod(delta: -1 | 1): void {
+    this.periodAnchor.set(shiftPeriodAnchor(this.periodAnchor(), this.periodGranularity(), delta));
+  }
+
+  setGranularity(granularity: PeriodGranularity): void {
+    this.periodGranularity.set(granularity);
+  }
+
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.filterAccountId.set(null);
+    this.filterCategoryId.set(null);
+    this.filterType.set(null);
+  }
+
+  getCategoryBreakdown(type: CategoryType): CategoryBreakdownItem[] {
+    const categories = new Map(this.activeCategories().filter((c) => c.type === type).map((c) => [c.id, c]));
+    const totals = new Map<string, { total: number; count: number }>();
+
+    let grandTotal = 0;
+    for (const tx of this.periodTransactions()) {
+      if (tx.type !== type || !tx.categoryId) continue;
+      if (!categories.has(tx.categoryId)) continue;
+      const entry = totals.get(tx.categoryId) ?? { total: 0, count: 0 };
+      entry.total += tx.amountMinor;
+      entry.count += 1;
+      totals.set(tx.categoryId, entry);
+      grandTotal += tx.amountMinor;
+    }
+
+    return Array.from(totals.entries())
+      .map(([catId, stat]) => ({
+        category: categories.get(catId)!,
+        totalMinor: stat.total,
+        percentage: grandTotal > 0 ? (stat.total / grandTotal) * 100 : 0,
+        transactionCount: stat.count
+      }))
+      .sort((a, b) => b.totalMinor - a.totalMinor);
+  }
+
+  async saveTransaction(input: {
+    id?: string;
+    type: TransactionType;
+    amountMinor: number;
+    accountId: string;
+    toAccountId: string | null;
+    categoryId: string | null;
+    note: string;
+    occurredAt: string;
+    items?: TransactionLineItem[];
+  }): Promise<Transaction> {
+    const nowIso = new Date().toISOString();
+    const existing = input.id ? this._transactions().find((t) => t.id === input.id) : undefined;
+    const resolvedItems =
+      input.items !== undefined ? normalizeLineItems(input.items) : existing?.items;
+    const record: Transaction = {
+      id: input.id ?? createUuid(),
+      type: input.type,
+      amountMinor: Math.max(0, Math.round(input.amountMinor)),
+      accountId: input.accountId,
+      toAccountId: input.type === 'transfer' ? input.toAccountId : null,
+      categoryId: input.type === 'transfer' ? null : input.categoryId,
+      note: input.note.trim(),
+      occurredAt: input.occurredAt,
+      ...(resolvedItems && resolvedItems.length > 0 ? { items: resolvedItems } : {}),
+      updatedAt: nowIso,
+      deletedAt: null
+    };
+
+    await this.storage.putOne('transactions', record);
+    this._transactions.update((list) => upsertItem(list, record));
+    return record;
+  }
+
+  async upsertTransactionItem(
+    txId: string,
+    item: Omit<TransactionLineItem, 'id'> & { id?: string },
+    syncTotal = true
+  ): Promise<Transaction | null> {
+    const existing = this._transactions().find((t) => !t.deletedAt && t.id === txId);
+    if (!existing) return null;
+
+    const cleanTitle = item.title.trim();
+    const amountMinor = Math.max(0, Math.round(item.amountMinor));
+    if (!cleanTitle || amountMinor <= 0) return existing;
+
+    const nextItem: TransactionLineItem = {
+      id: item.id || createUuid(),
+      title: cleanTitle,
+      amountMinor,
+      quantity:
+        typeof item.quantity === 'number' && Number.isFinite(item.quantity) && item.quantity > 0
+          ? Math.round(item.quantity * 100) / 100
+          : 1,
+      ...(item.note?.trim() ? { note: item.note.trim() } : {})
+    };
+
+    const currentItems = existing.items ?? [];
+    const idx = currentItems.findIndex((x) => x.id === nextItem.id);
+    const nextItems =
+      idx === -1
+        ? [...currentItems, nextItem]
+        : currentItems.map((x, i) => (i === idx ? nextItem : x));
+
+    const itemsTotal = computeLineItemsTotalMinor(nextItems);
+    const nextAmountMinor = syncTotal && itemsTotal > 0 ? itemsTotal : existing.amountMinor;
+
+    return this.saveTransaction({
+      id: existing.id,
+      type: existing.type,
+      amountMinor: nextAmountMinor,
+      accountId: existing.accountId,
+      toAccountId: existing.toAccountId,
+      categoryId: existing.categoryId,
+      note: existing.note,
+      occurredAt: existing.occurredAt,
+      items: nextItems
+    });
+  }
+
+  async deleteTransactionItem(
+    txId: string,
+    itemId: string,
+    syncTotal = true
+  ): Promise<Transaction | null> {
+    const existing = this._transactions().find((t) => !t.deletedAt && t.id === txId);
+    if (!existing) return null;
+
+    const nextItems = (existing.items ?? []).filter((x) => x.id !== itemId);
+    const itemsTotal = computeLineItemsTotalMinor(nextItems);
+    const nextAmountMinor = syncTotal && nextItems.length > 0 && itemsTotal > 0 ? itemsTotal : existing.amountMinor;
+
+    return this.saveTransaction({
+      id: existing.id,
+      type: existing.type,
+      amountMinor: nextAmountMinor,
+      accountId: existing.accountId,
+      toAccountId: existing.toAccountId,
+      categoryId: existing.categoryId,
+      note: existing.note,
+      occurredAt: existing.occurredAt,
+      items: nextItems
+    });
+  }
+
+  async deleteTransaction(id: string): Promise<void> {
+    const existing = this._transactions().find((t) => t.id === id);
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+    const tombstoned: Transaction = { ...existing, deletedAt: nowIso, updatedAt: nowIso };
+    await this.storage.putOne('transactions', tombstoned);
+    this._transactions.update((list) => upsertItem(list, tombstoned));
+  }
+
+  async deleteTransactions(ids: readonly string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const idSet = new Set(ids);
+    const nowIso = new Date().toISOString();
+    const tombstoned = this._transactions()
+      .filter((t) => !t.deletedAt && idSet.has(t.id))
+      .map((t) => ({ ...t, deletedAt: nowIso, updatedAt: nowIso }));
+    if (tombstoned.length === 0) return 0;
+
+    await this.storage.putMany('transactions', tombstoned);
+    this._transactions.update((list) => mergeMany(list, tombstoned));
+    return tombstoned.length;
+  }
+
+  async saveRecurringRule(input: {
+    id?: string;
+    type: TransactionType;
+    amountMinor: number;
+    accountId: string;
+    toAccountId: string | null;
+    categoryId: string | null;
+    note: string;
+    frequency: RecurringFrequency;
+    nextRunAt: string;
+    autoCreate: boolean;
+    isActive: boolean;
+  }): Promise<RecurringRule> {
+    const nowIso = new Date().toISOString();
+    const record: RecurringRule = {
+      id: input.id ?? createUuid(),
+      type: input.type,
+      amountMinor: Math.max(0, Math.round(input.amountMinor)),
+      accountId: input.accountId,
+      toAccountId: input.type === 'transfer' ? input.toAccountId : null,
+      categoryId: input.type === 'transfer' ? null : input.categoryId,
+      note: input.note.trim(),
+      frequency: input.frequency,
+      nextRunAt: input.nextRunAt,
+      autoCreate: input.autoCreate,
+      isActive: input.isActive,
+      updatedAt: nowIso,
+      deletedAt: null
+    };
+    await this.storage.putOne('recurring_rules', record);
+    this._recurringRules.update((list) => upsertItem(list, record));
+    await this.processDueRecurringRules();
+    return record;
+  }
+
+  async deleteRecurringRule(id: string): Promise<void> {
+    const existing = this._recurringRules().find((r) => r.id === id);
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+    const tombstoned: RecurringRule = { ...existing, deletedAt: nowIso, updatedAt: nowIso };
+    await this.storage.putOne('recurring_rules', tombstoned);
+    this._recurringRules.update((list) => upsertItem(list, tombstoned));
+  }
+
+  async processDueRecurringRules(nowDate = new Date()): Promise<number> {
+    const nowMs = nowDate.getTime();
+    let postedCount = 0;
+
+    for (const rule of this.activeRecurringRules()) {
+      if (!rule.isActive) continue;
+      let nextRun = rule.nextRunAt;
+      let guard = 0;
+
+      while (new Date(nextRun).getTime() <= nowMs && guard < 24) {
+        guard += 1;
+        if (rule.autoCreate) {
+          await this.saveTransaction({
+            type: rule.type,
+            amountMinor: rule.amountMinor,
+            accountId: rule.accountId,
+            toAccountId: rule.toAccountId,
+            categoryId: rule.categoryId,
+            note: rule.note ? `${rule.note} (Recurring)` : 'Recurring entry',
+            occurredAt: nextRun
+          });
+        } else {
+          const draft: CapturedDraft = {
+            id: createUuid(),
+            source: 'recurring',
+            rawText: rule.note || 'Scheduled recurring item',
+            type: rule.type,
+            amountMinor: rule.amountMinor,
+            accountId: rule.accountId,
+            toAccountId: rule.toAccountId,
+            categoryId: rule.categoryId,
+            merchant: rule.note || 'Recurring',
+            note: rule.note ? `${rule.note} (Recurring)` : 'Recurring entry',
+            occurredAt: nextRun,
+            dedupeHash: computeDedupeHash(rule.type, rule.amountMinor, rule.note || rule.id, nextRun),
+            confidence: 'high',
+            createdAt: new Date().toISOString()
+          };
+          await this.storage.putOne('captured_drafts', draft);
+          this._capturedDrafts.update((list) => upsertItem(list, draft));
+        }
+        postedCount += 1;
+        nextRun = advanceRecurringIsoDate(nextRun, rule.frequency);
+      }
+
+      if (guard > 0) {
+        const updatedRule: RecurringRule = {
+          ...rule,
+          nextRunAt: nextRun,
+          updatedAt: new Date().toISOString()
+        };
+        await this.storage.putOne('recurring_rules', updatedRule);
+        this._recurringRules.update((list) => upsertItem(list, updatedRule));
+      }
+    }
+
+    return postedCount;
+  }
+
+  async ingestCapturedText(
+    rawText: string,
+    source: CaptureSource,
+    occurredAtIso = new Date().toISOString()
+  ): Promise<'saved' | 'draft' | 'duplicate' | 'ignored'> {
+    const res = await this.ingestCapturedTextDetailed(rawText, source, occurredAtIso);
+    return res.status;
+  }
+
+  async ingestCapturedTextDetailed(
+    rawText: string,
+    source: CaptureSource,
+    occurredAtIso = new Date().toISOString(),
+    options?: {
+      draftId?: string;
+      resolution?: 'pending' | 'approved' | 'dismissed';
+      categoryId?: string | null;
+      accountId?: string | null;
+      note?: string;
+      amountMinor?: number;
+      type?: TransactionType;
+      merchant?: string;
+      allowBareReceiptAmount?: boolean;
+    }
+  ): Promise<{
+    status: 'saved' | 'draft' | 'duplicate' | 'ignored';
+    draft?: CapturedDraft;
+    transaction?: Transaction;
+  }> {
+    if (options?.resolution === 'dismissed') {
+      return { status: 'ignored' };
+    }
+
+    const parsedFromText = parseTransactionText(rawText, {
+      decimalPlaces: this._settings().decimalPlaces,
+      occurredAtIso,
+      allowBareReceiptAmount: options?.allowBareReceiptAmount
+    });
+    const parsed =
+      parsedFromText ??
+      (options?.resolution === 'approved' && (options.amountMinor ?? 0) > 0
+        ? {
+          type: options.type ?? 'expense',
+          amountMinor: Math.round(options.amountMinor!),
+          merchant: options.merchant ?? '',
+          accountHint: null,
+          note: options.note?.trim() || options.merchant || rawText.slice(0, 80),
+          confidence: 'high' as const,
+          dedupeHash: computeDedupeHash(
+            options.type ?? 'expense',
+            Math.round(options.amountMinor!),
+            options.merchant || rawText,
+            occurredAtIso
+          )
+        }
+        : null);
+    if (!parsed) return { status: 'ignored' };
+
+    if (this.hasDuplicateHash(parsed.dedupeHash)) {
+      return { status: 'duplicate' };
+    }
+
+    const account =
+      (options?.accountId ? this.activeAccounts().find((a) => a.id === options.accountId) : undefined) ??
+      matchAccountForText(rawText, this.activeAccounts(), this._settings().defaultCaptureAccountId);
+    const matchedCategory = matchCategoryForText(
+      `${parsed.merchant} ${rawText}`,
+      parsed.type,
+      this.activeCategories()
+    );
+    const categoryId =
+      options?.categoryId !== undefined ? options.categoryId : (matchedCategory?.id ?? null);
+    if (!account) return { status: 'ignored' };
+
+    const finalNote = options?.note?.trim() || parsed.note;
+
+    if (
+      options?.resolution === 'approved' ||
+      (this._settings().autoPostCaptured && parsed.confidence === 'high')
+    ) {
+      const transaction = await this.saveTransaction({
+        type: parsed.type,
+        amountMinor: parsed.amountMinor,
+        accountId: account.id,
+        toAccountId: null,
+        categoryId,
+        note: finalNote,
+        occurredAt: occurredAtIso
+      });
+      return { status: 'saved', transaction };
+    }
+
+    const draft: CapturedDraft = {
+      id: options?.draftId || createUuid(),
+      source,
+      rawText,
+      type: parsed.type,
+      amountMinor: parsed.amountMinor,
+      accountId: account.id,
+      toAccountId: null,
+      categoryId,
+      merchant: parsed.merchant || 'Auto-captured',
+      note: finalNote,
+      occurredAt: occurredAtIso,
+      dedupeHash: parsed.dedupeHash,
+      confidence: parsed.confidence,
+      createdAt: new Date().toISOString()
+    };
+
+    await this.storage.putOne('captured_drafts', draft);
+    this._capturedDrafts.update((list) => upsertItem(list, draft));
+    return { status: 'draft', draft };
+  }
+
+  async approveDraft(draftId: string): Promise<Transaction | null> {
+    const draft = this._capturedDrafts().find((d) => d.id === draftId);
+    if (!draft) return null;
+
+    const tx = await this.saveTransaction({
+      type: draft.type,
+      amountMinor: draft.amountMinor,
+      accountId: draft.accountId,
+      toAccountId: draft.toAccountId,
+      categoryId: draft.categoryId,
+      note: draft.note,
+      occurredAt: draft.occurredAt
+    });
+    await this.dismissDraft(draftId);
+    return tx;
+  }
+
+  async approveAllDrafts(): Promise<number> {
+    const drafts = [...this._capturedDrafts()];
+    for (const draft of drafts) {
+      await this.approveDraft(draft.id);
+    }
+    return drafts.length;
+  }
+
+  async dismissDraft(draftId: string): Promise<void> {
+    await this.storage.deleteOne('captured_drafts', draftId);
+    this._capturedDrafts.update((list) => list.filter((d) => d.id !== draftId));
+  }
+
+  async importBatchTransactions(
+    entries: ReadonlyArray<{
+      type: TransactionType;
+      amountMinor: number;
+      accountId: string;
+      toAccountId: string | null;
+      categoryId: string | null;
+      note: string;
+      occurredAt: string;
+    }>
+  ): Promise<{ imported: number; skippedDuplicates: number }> {
+    const nowIso = new Date().toISOString();
+    const existingHashes = new Set(
+      this.activeTransactions().map((t) => computeDedupeHash(t.type, t.amountMinor, t.note, t.occurredAt))
+    );
+
+    const toSave: Transaction[] = [];
+    let skippedDuplicates = 0;
+
+    for (const item of entries) {
+      const hash = computeDedupeHash(item.type, item.amountMinor, item.note, item.occurredAt);
+      if (existingHashes.has(hash)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingHashes.add(hash);
+      toSave.push({
+        id: createUuid(),
+        type: item.type,
+        amountMinor: Math.max(0, Math.round(item.amountMinor)),
+        accountId: item.accountId,
+        toAccountId: item.type === 'transfer' ? item.toAccountId : null,
+        categoryId: item.type === 'transfer' ? null : item.categoryId,
+        note: item.note.trim(),
+        occurredAt: item.occurredAt,
+        updatedAt: nowIso,
+        deletedAt: null
+      });
+    }
+
+    if (toSave.length > 0) {
+      await this.storage.putMany('transactions', toSave);
+      this._transactions.update((list) => mergeMany(list, toSave));
+    }
+    return { imported: toSave.length, skippedDuplicates };
+  }
+
+  private hasDuplicateHash(hash: string): boolean {
+    if (this._capturedDrafts().some((d) => d.dedupeHash === hash)) {
+      return true;
+    }
+    return this.activeTransactions().some(
+      (t) => computeDedupeHash(t.type, t.amountMinor, t.note, t.occurredAt) === hash
+    );
+  }
+
+  async saveAccount(input: {
+    id?: string;
+    name: string;
+    icon: string;
+    color: string;
+    initialBalanceMinor: number;
+    includeInTotal: boolean;
+  }): Promise<Account> {
+    const nowIso = new Date().toISOString();
+    const existing = input.id ? this._accounts().find((a) => a.id === input.id) : undefined;
+    const record: Account = {
+      id: input.id ?? createUuid(),
+      name: input.name.trim(),
+      icon: input.icon,
+      color: input.color,
+      initialBalanceMinor: Math.round(input.initialBalanceMinor),
+      includeInTotal: input.includeInTotal,
+      sortOrder: existing?.sortOrder ?? this.activeAccounts().length + 1,
+      updatedAt: nowIso,
+      deletedAt: null
+    };
+    await this.storage.putOne('accounts', record);
+    this._accounts.update((list) => upsertItem(list, record));
+    return record;
+  }
+
+  async deleteAccount(id: string): Promise<void> {
+    const existing = this._accounts().find((a) => a.id === id);
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+    const tombstoned: Account = { ...existing, deletedAt: nowIso, updatedAt: nowIso };
+    await this.storage.putOne('accounts', tombstoned);
+    this._accounts.update((list) => upsertItem(list, tombstoned));
+  }
+
+  async saveCategory(input: {
+    id?: string;
+    name: string;
+    type: CategoryType;
+    icon: string;
+    color: string;
+  }): Promise<Category> {
+    const nowIso = new Date().toISOString();
+    const existing = input.id ? this._categories().find((c) => c.id === input.id) : undefined;
+    const record: Category = {
+      id: input.id ?? createUuid(),
+      name: input.name.trim(),
+      type: input.type,
+      icon: input.icon,
+      color: input.color,
+      sortOrder: existing?.sortOrder ?? this.activeCategories().length + 1,
+      updatedAt: nowIso,
+      deletedAt: null
+    };
+    await this.storage.putOne('categories', record);
+    this._categories.update((list) => upsertItem(list, record));
+    return record;
+  }
+
+  async deleteCategory(id: string, reassignCategoryId?: string): Promise<void> {
+    const existing = this._categories().find((c) => c.id === id);
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+
+    if (reassignCategoryId) {
+      const affected = this._transactions()
+        .filter((t) => !t.deletedAt && t.categoryId === id)
+        .map((t) => ({ ...t, categoryId: reassignCategoryId, updatedAt: nowIso }));
+      if (affected.length > 0) {
+        await this.storage.putMany('transactions', affected);
+        this._transactions.update((list) => mergeMany(list, affected));
+      }
+    }
+
+    const tombstoned: Category = { ...existing, deletedAt: nowIso, updatedAt: nowIso };
+    await this.storage.putOne('categories', tombstoned);
+    this._categories.update((list) => upsertItem(list, tombstoned));
+  }
+
+  async setBudget(categoryId: string, monthKey: string, limitMinor: number): Promise<void> {
+    const nowIso = new Date().toISOString();
+    const existing = this._budgets().find((b) => b.categoryId === categoryId && b.monthKey === monthKey && !b.deletedAt);
+    const record: Budget = {
+      id: existing?.id ?? createUuid(),
+      categoryId,
+      monthKey,
+      limitMinor: Math.max(0, Math.round(limitMinor)),
+      updatedAt: nowIso,
+      deletedAt: limitMinor <= 0 ? nowIso : null
+    };
+    await this.storage.putOne('budgets', record);
+    this._budgets.update((list) => upsertItem(list, record));
+  }
+
+  async updateSettings(patch: Partial<AppSettings>): Promise<void> {
+    const next: AppSettings = { ...this._settings(), ...patch };
+    await this.storage.saveSettings(next);
+    this._settings.set(next);
+    this.theme.applyMode(next.themeMode, next.accentColor);
+  }
+
+  createBackupPayload(): BackupPayload {
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings: this._settings(),
+      accounts: this._accounts(),
+      categories: this._categories(),
+      transactions: this._transactions(),
+      budgets: this._budgets(),
+      recurringRules: this._recurringRules()
+    };
+  }
+
+  async restoreBackupPayload(payload: BackupPayload): Promise<void> {
+    const settings: AppSettings = { ...createDefaultSettings(), ...payload.settings };
+    await this.storage.replaceAllData({
+      accounts: payload.accounts ?? [],
+      categories: payload.categories ?? [],
+      transactions: payload.transactions ?? [],
+      budgets: payload.budgets ?? [],
+      recurringRules: payload.recurringRules ?? [],
+      capturedDrafts: [],
+      settings
+    });
+    this._accounts.set(payload.accounts ?? []);
+    this._categories.set(payload.categories ?? []);
+    this._transactions.set(payload.transactions ?? []);
+    this._budgets.set(payload.budgets ?? []);
+    this._recurringRules.set(payload.recurringRules ?? []);
+    this._capturedDrafts.set([]);
+    this._settings.set(settings);
+    this.theme.applyMode(settings.themeMode, settings.accentColor);
+  }
+
+  async applyServerChanges(changes: SyncChangeSet, serverTime: string): Promise<void> {
+    const mergedAccounts = mergeByTimestamp(this._accounts(), changes.accounts);
+    const mergedCategories = mergeByTimestamp(this._categories(), changes.categories);
+    const mergedTransactions = mergeByTimestamp(this._transactions(), changes.transactions);
+    const mergedBudgets = mergeByTimestamp(this._budgets(), changes.budgets);
+
+    await Promise.all([
+      this.storage.putMany('accounts', changes.accounts),
+      this.storage.putMany('categories', changes.categories),
+      this.storage.putMany('transactions', changes.transactions),
+      this.storage.putMany('budgets', changes.budgets)
+    ]);
+
+    this._accounts.set(mergedAccounts);
+    this._categories.set(mergedCategories);
+    this._transactions.set(mergedTransactions);
+    this._budgets.set(mergedBudgets);
+    await this.updateSettings({ lastSyncAt: serverTime });
+  }
+
+  collectChangesSince(sinceIso: string | null): SyncChangeSet {
+    const cutoff = sinceIso ? new Date(sinceIso).getTime() : 0;
+    const isModified = (updatedAt: string) => new Date(updatedAt).getTime() > cutoff;
+    return {
+      accounts: this._accounts().filter((x) => isModified(x.updatedAt)),
+      categories: this._categories().filter((x) => isModified(x.updatedAt)),
+      transactions: this._transactions().filter((x) => isModified(x.updatedAt)),
+      budgets: this._budgets().filter((x) => isModified(x.updatedAt))
+    };
+  }
+}
+
+function upsertItem<T extends { id: string }>(list: T[], item: T): T[] {
+  const idx = list.findIndex((x) => x.id === item.id);
+  if (idx === -1) return [...list, item];
+  const copy = [...list];
+  copy[idx] = item;
+  return copy;
+}
+
+function mergeMany<T extends { id: string }>(list: T[], updates: T[]): T[] {
+  const map = new Map(list.map((x) => [x.id, x]));
+  for (const item of updates) {
+    map.set(item.id, item);
+  }
+  return Array.from(map.values());
+}
+
+function mergeByTimestamp<T extends { id: string; updatedAt: string }>(local: T[], incoming: T[]): T[] {
+  const map = new Map(local.map((x) => [x.id, x]));
+  for (const item of incoming) {
+    const current = map.get(item.id);
+    if (!current || new Date(item.updatedAt).getTime() >= new Date(current.updatedAt).getTime()) {
+      map.set(item.id, item);
+    }
+  }
+  return Array.from(map.values());
+}

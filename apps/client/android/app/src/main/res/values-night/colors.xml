@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fynvo_primary">#2F7D58</color>
+    <color name="fynvo_surface">#181C22</color>
+    <color name="fynvo_surface_elevated">#20252D</color>
+    <color name="fynvo_border">#2A313B</color>
+    <color name="fynvo_text">#F1F4F8</color>
+    <color name="fynvo_text_muted">#9AA4B2</color>
+    <color name="fynvo_income">#34D399</color>
+    <color name="fynvo_expense">#F87171</color>
+    <color name="fynvo_transfer">#60A5FA</color>
+    <color name="fynvo_income_tint">#143326</color>
+    <color name="fynvo_expense_tint">#381D22</color>
+    <color name="fynvo_transfer_tint">#182B44</color>
+</resources>

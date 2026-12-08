@@ -1,0 +1,20 @@
+appId: com.fynvo.tracker
+productName: Fynvo
+directories:
+  output: release
+files:
+  - dist/fynvo-client/**/*
+  - electron/**/*
+  - package.json
+win:
+  icon: electron/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

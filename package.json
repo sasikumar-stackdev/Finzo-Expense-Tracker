@@ -1,0 +1,25 @@
+{
+  "name": "fynvo-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@fynvo/shared",
+    "dev:client": "npm run build:shared && npm run start --workspace=@fynvo/client",
+    "build:client": "npm run build:shared && npm run build --workspace=@fynvo/client",
+    "test:shared": "npm run test --workspace=@fynvo/shared",
+    "test:client": "npm run test --workspace=@fynvo/client",
+    "dev:server": "npm run build:shared && npm run dev --workspace=@fynvo/server",
+    "build:server": "npm run build:shared && npm run build --workspace=@fynvo/server",
+    "test:server": "npm run build:shared && npm run test --workspace=@fynvo/server",
+    "desktop:dev": "npm run build:shared && npm run desktop:dev --workspace=@fynvo/client",
+    "desktop:exe": "npm run build:shared && npm run desktop:exe --workspace=@fynvo/client",
+    "mobile:sync": "npm run build:shared && npm run mobile:sync --workspace=@fynvo/client",
+    "mobile:open:android": "npm run mobile:open:android --workspace=@fynvo/client",
+    "mobile:apk": "npm run build:shared && npm run mobile:apk --workspace=@fynvo/client",
+    "mobile:apk:release": "npm run build:shared && npm run mobile:apk:release --workspace=@fynvo/client",
+    "mobile:aab": "npm run build:shared && npm run mobile:aab --workspace=@fynvo/client"
+  }
+}
