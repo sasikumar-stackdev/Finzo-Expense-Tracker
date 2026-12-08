@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
-import { BackupPayload } from '@finzo/shared';
+import { BackupPayload } from '@fynvo/shared';
 import Papa from 'papaparse';
 import { jsPDF } from 'jspdf';
 import { FinanceStore } from './finance.store';
@@ -54,7 +54,7 @@ export class ExportService {
     }));
 
     const csv = Papa.unparse(rows);
-    const filename = `finzo-records-${new Date().toISOString().slice(0, 10)}.csv`;
+    const filename = `fynvo-records-${new Date().toISOString().slice(0, 10)}.csv`;
     return this.saveTextFile(filename, csv, 'text/csv;charset=utf-8;', [{ name: 'CSV Files', extensions: ['csv'] }]);
   }
 
@@ -66,7 +66,7 @@ export class ExportService {
 
     let y = 48;
     doc.setFontSize(18);
-    doc.text('Finzo — Financial Report', 40, y);
+    doc.text('Fynvo — Financial Report', 40, y);
     y += 22;
     doc.setFontSize(11);
     doc.text(`Period: ${this.store.periodLabel()}`, 40, y);
@@ -125,7 +125,7 @@ export class ExportService {
     }
 
     const base64 = doc.output('datauristring').split(',')[1] ?? '';
-    const filename = `finzo-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+    const filename = `fynvo-report-${new Date().toISOString().slice(0, 10)}.pdf`;
 
     if (window.electronBridge?.isDesktop) {
       const res = await window.electronBridge.saveFile({
@@ -154,7 +154,7 @@ export class ExportService {
   async exportBackupJson(): Promise<boolean> {
     const payload = this.store.createBackupPayload();
     const json = JSON.stringify(payload, null, 2);
-    const filename = `finzo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = `fynvo-backup-${new Date().toISOString().slice(0, 10)}.json`;
     return this.saveTextFile(filename, json, 'application/json', [{ name: 'JSON Backup', extensions: ['json'] }]);
   }
 

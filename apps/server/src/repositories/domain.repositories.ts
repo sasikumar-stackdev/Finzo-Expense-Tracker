@@ -1,4 +1,4 @@
-import { Account, Budget, Category, Transaction } from '@finzo/shared';
+import { Account, Budget, Category, Transaction } from '@fynvo/shared';
 import { Collection, OptionalUnlessRequiredId, WithId } from 'mongodb';
 import { COLLECTION_NAMES, MongoDatabase } from '../database/mongo-database.js';
 import {

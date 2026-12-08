@@ -14,7 +14,7 @@ import {
   ModalController,
   ToastController
 } from '@ionic/angular/standalone';
-import { DEFAULT_CURRENCIES, ThemeMode } from '@finzo/shared';
+import { DEFAULT_CURRENCIES, ThemeMode } from '@fynvo/shared';
 import { AutoCaptureService } from '../../core/auto-capture.service';
 import { ExportService } from '../../core/export.service';
 import { FinanceStore } from '../../core/finance.store';
@@ -158,7 +158,7 @@ import { RecurringModalComponent } from '../recurring/recurring-modal.component'
         <section class="settings-card mm-card">
           <h3><ion-icon name="sparkles-outline"></ion-icon> Auto Expense Capture & Recurring</h3>
           <p class="mm-muted">
-            Works 100% offline with zero required permissions. Share any transaction text or UPI receipt image to Finzo, use Scheduled Recurring / Excel & CSV Import, or optionally enable Notification Capture & Over-App Popup below (no SMS permissions needed).
+            Works 100% offline with zero required permissions. Share any transaction text or UPI receipt image to Fynvo, use Scheduled Recurring / Excel & CSV Import, or optionally enable Notification Capture & Over-App Popup below (no SMS permissions needed).
           </p>
 
           <div class="form-grid">
@@ -313,7 +313,7 @@ import { RecurringModalComponent } from '../recurring/recurring-modal.component'
               @if (sync.captureKey(); as key) {
                 <div class="webhook-info mm-muted">
                   <strong>Webhook URL:</strong> {{ sync.serverUrl() }}/api/capture/ingest<br />
-                  <strong>Header:</strong> <code>x-finzo-key: {{ key }}</code>
+                  <strong>Header:</strong> <code>x-fynvo-key: {{ key }}</code>
                 </div>
               }
             </div>
@@ -672,7 +672,7 @@ export class SettingsPage {
   private async presentPermissionDisclosure(mode: DisclosurePermissionMode): Promise<boolean> {
     const modal = await this.modalCtrl.create({
       component: PermissionDisclosureModalComponent,
-      cssClass: 'finzo-confirm-modal',
+      cssClass: 'fynvo-confirm-modal',
       componentProps: { mode }
     });
     await modal.present();

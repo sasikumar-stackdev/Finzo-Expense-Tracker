@@ -1,4 +1,4 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.app.ActivityOptions;
 import android.app.PendingIntent;
@@ -25,9 +25,9 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.content.ContextCompat;
-import com.finzo.app.MainActivity;
-import com.finzo.app.R;
-import com.finzo.app.widget.WidgetDataStore;
+import com.fynvo.app.MainActivity;
+import com.fynvo.app.R;
+import com.fynvo.app.widget.WidgetDataStore;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONArray;
@@ -162,11 +162,11 @@ public class CaptureOverlayService extends Service {
 
         boolean isIncome = "income".equals(type);
         badge.setText(isIncome ? "INCOME" : "EXPENSE");
-        badge.setBackgroundResource(isIncome ? R.drawable.finzo_pill_income : R.drawable.finzo_pill_expense);
-        badge.setTextColor(ContextCompat.getColor(themed, isIncome ? R.color.finzo_income : R.color.finzo_expense));
+        badge.setBackgroundResource(isIncome ? R.drawable.fynvo_pill_income : R.drawable.fynvo_pill_expense);
+        badge.setTextColor(ContextCompat.getColor(themed, isIncome ? R.color.fynvo_income : R.color.fynvo_expense));
 
         amountView.setText(amountDisplay.isEmpty() ? rawText : amountDisplay);
-        amountView.setTextColor(ContextCompat.getColor(themed, isIncome ? R.color.finzo_income : R.color.finzo_expense));
+        amountView.setTextColor(ContextCompat.getColor(themed, isIncome ? R.color.fynvo_income : R.color.fynvo_expense));
         merchantView.setText(!merchant.isEmpty() ? merchant : "Captured Transaction");
         if (!rawText.isEmpty() && !rawText.equals(merchant)) {
             rawSnippetView.setVisibility(View.VISIBLE);
@@ -231,7 +231,7 @@ public class CaptureOverlayService extends Service {
             WidgetDataStore.applyOptimisticCapture(this, type, amountMinor, -1);
             CaptureNotificationHelper.cancelNotification(this, currentCaptureId);
             String label = amountDisplay.isEmpty() ? "transaction" : amountDisplay;
-            Toast.makeText(getApplicationContext(), "Saved " + label + " to Finzo", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getApplicationContext(), "Saved " + label + " to Fynvo", Toast.LENGTH_SHORT).show();
             closeOverlayOnly();
         });
 
@@ -285,7 +285,7 @@ public class CaptureOverlayService extends Service {
     private void launchMainAppForEdit(JSONObject item, String targetId) {
         Intent editIntent = new Intent(this, MainActivity.class);
         editIntent.setAction(Intent.ACTION_VIEW);
-        editIntent.setData(Uri.parse("finzo://capture-confirm?id=" + Uri.encode(targetId)));
+        editIntent.setData(Uri.parse("fynvo://capture-confirm?id=" + Uri.encode(targetId)));
         editIntent.addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP

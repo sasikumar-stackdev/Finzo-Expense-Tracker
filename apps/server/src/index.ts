@@ -17,6 +17,6 @@ process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());
 
 main().catch((err) => {
-  console.error('Failed to start Finzo Sync Server:', err);
+  console.error('Failed to start Fynvo Sync Server:', err);
   process.exit(1);
 });

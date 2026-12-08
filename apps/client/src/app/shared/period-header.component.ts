@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, inject, Input, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon, IonPopover, IonList, IonItem, IonLabel } from '@ionic/angular/standalone';
-import { PeriodGranularity } from '@finzo/shared';
+import { PeriodGranularity } from '@fynvo/shared';
 import { FinanceStore } from '../core/finance.store';
 
 @Component({

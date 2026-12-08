@@ -1,10 +1,10 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { AuthResponse, AuthUserDto, SyncPullResponse, SyncPushRequest, SyncPushResponse } from '@finzo/shared';
+import { AuthResponse, AuthUserDto, SyncPullResponse, SyncPushRequest, SyncPushResponse } from '@fynvo/shared';
 import { FinanceStore } from './finance.store';
 
-const AUTH_STORAGE_KEY = 'finzo_sync_session';
-const DEVICE_ID_KEY = 'finzo_device_id';
-const SERVER_URL_KEY = 'finzo_server_url';
+const AUTH_STORAGE_KEY = 'fynvo_sync_session';
+const DEVICE_ID_KEY = 'fynvo_device_id';
+const SERVER_URL_KEY = 'fynvo_server_url';
 
 interface StoredSession {
   accessToken: string;

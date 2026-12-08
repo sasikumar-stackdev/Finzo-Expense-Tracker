@@ -7,7 +7,7 @@ import {
   minorToMajor,
   parseMajorToMinor,
   TransactionLineItem
-} from '@finzo/shared';
+} from '@fynvo/shared';
 import { FinanceStore } from '../core/finance.store';
 import { createUuid } from '../core/seed';
 

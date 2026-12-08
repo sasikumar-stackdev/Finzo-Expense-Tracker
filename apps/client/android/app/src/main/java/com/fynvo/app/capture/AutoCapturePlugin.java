@@ -1,4 +1,4 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.Manifest;
 import android.content.ComponentName;
@@ -7,7 +7,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
-import com.finzo.app.widget.WidgetDataStore;
+import com.fynvo.app.widget.WidgetDataStore;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -117,7 +117,7 @@ public class AutoCapturePlugin extends Plugin {
             ctx.getContentResolver(),
             "enabled_notification_listeners"
         );
-        ComponentName componentName = new ComponentName(ctx, FinzoNotificationListener.class);
+        ComponentName componentName = new ComponentName(ctx, FynvoNotificationListener.class);
         boolean granted = enabledListeners != null && (
             enabledListeners.contains(componentName.flattenToString()) ||
             enabledListeners.contains(componentName.flattenToShortString())

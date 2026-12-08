@@ -22,7 +22,7 @@ import {
   Transaction,
   TransactionLineItem,
   TransactionType
-} from '@finzo/shared';
+} from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor.component';
 

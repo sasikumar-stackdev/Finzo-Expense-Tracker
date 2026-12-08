@@ -12,7 +12,7 @@ import {
   IonTitle,
   IonToolbar
 } from '@ionic/angular/standalone';
-import { minorToMajor, parseMajorToMinor } from '@finzo/shared';
+import { minorToMajor, parseMajorToMinor } from '@fynvo/shared';
 import { BudgetProgressItem, FinanceStore } from '../../core/finance.store';
 import { PeriodHeaderComponent } from '../../shared/period-header.component';
 

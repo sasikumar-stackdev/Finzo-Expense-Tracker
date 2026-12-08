@@ -19,7 +19,7 @@ import {
   MenuController,
   ModalController
 } from '@ionic/angular/standalone';
-import { ThemeMode } from '@finzo/shared';
+import { ThemeMode } from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { TransactionModalComponent } from '../transaction-modal/transaction-modal.component';
 
@@ -53,8 +53,8 @@ import { TransactionModalComponent } from '../transaction-modal/transaction-moda
           <ion-toolbar>
             <ion-title>
               <span class="brand-title">
-                <img src="logo.svg" alt="Finzo" class="brand-logo" />
-                <span>Finzo</span>
+                <img src="logo.svg" alt="Fynvo" class="brand-logo" />
+                <span>Fynvo</span>
               </span>
             </ion-title>
           </ion-toolbar>

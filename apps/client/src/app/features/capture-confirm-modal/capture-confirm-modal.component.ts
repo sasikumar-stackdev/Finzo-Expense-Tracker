@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, Input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CapturedDraft, TransactionType } from '@finzo/shared';
+import { CapturedDraft, TransactionType } from '@fynvo/shared';
 import {
   IonButton,
   IonButtons,

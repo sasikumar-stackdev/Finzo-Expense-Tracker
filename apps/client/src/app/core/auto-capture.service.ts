@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { ModalController, ToastController } from '@ionic/angular/standalone';
-import { CapturedDraft } from '@finzo/shared';
+import { CapturedDraft } from '@fynvo/shared';
 import { CaptureConfirmModalComponent } from '../features/capture-confirm-modal/capture-confirm-modal.component';
 import { TransactionModalComponent } from '../features/transaction-modal/transaction-modal.component';
 import { FinanceStore } from './finance.store';
@@ -92,7 +92,7 @@ export class AutoCaptureService {
   private initialized = false;
   private activePopupDraftId: string | null = null;
 
-  private static readonly AUTO_ENABLED_ONCE_KEY = 'finzo_capture_auto_enabled_once';
+  private static readonly AUTO_ENABLED_ONCE_KEY = 'fynvo_capture_auto_enabled_once';
 
   readonly isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   readonly nativeSupported = signal(true);
@@ -410,7 +410,7 @@ export class AutoCaptureService {
       const modal = await this.modalCtrl.create({
         component: CaptureConfirmModalComponent,
         componentProps: { draft },
-        cssClass: 'finzo-confirm-modal'
+        cssClass: 'fynvo-confirm-modal'
       });
 
       await modal.present();

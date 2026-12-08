@@ -10,7 +10,7 @@ function createWindow() {
     height: 820,
     minWidth: 400,
     minHeight: 640,
-    title: 'Finzo',
+    title: 'Fynvo',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -26,11 +26,11 @@ function createWindow() {
   } else if (!app.isPackaged && process.argv.includes('--dev')) {
     mainWindow.loadURL('http://localhost:4200');
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'finzo-client', 'index.html'));
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'fynvo-client', 'index.html'));
   }
 }
 
-ipcMain.handle('finzo:save-file', async (_event, payload) => {
+ipcMain.handle('fynvo:save-file', async (_event, payload) => {
   const { defaultPath, filters, content, encoding = 'utf8' } = payload;
   const result = await dialog.showSaveDialog({
     defaultPath,
@@ -44,7 +44,7 @@ ipcMain.handle('finzo:save-file', async (_event, payload) => {
   return { saved: true, filePath: result.filePath };
 });
 
-ipcMain.handle('finzo:open-file', async (_event, payload) => {
+ipcMain.handle('fynvo:open-file', async (_event, payload) => {
   const result = await dialog.showOpenDialog({
     properties: ['openFile'],
     filters: payload?.filters || [{ name: 'JSON Backup', extensions: ['json'] }]

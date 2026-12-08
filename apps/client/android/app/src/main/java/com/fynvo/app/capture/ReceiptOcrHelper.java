@@ -1,4 +1,4 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.content.Context;
 import android.graphics.Bitmap;

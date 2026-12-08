@@ -10,7 +10,7 @@ import {
   IonToolbar,
   ModalController
 } from '@ionic/angular/standalone';
-import { computeLineItemsTotalMinor, Transaction, TransactionLineItem } from '@finzo/shared';
+import { computeLineItemsTotalMinor, Transaction, TransactionLineItem } from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor.component';
 

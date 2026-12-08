@@ -1,4 +1,4 @@
-import { Account, Budget, Category, SyncableEntity, Transaction } from '@finzo/shared';
+import { Account, Budget, Category, SyncableEntity, Transaction } from '@fynvo/shared';
 import { ObjectId } from 'mongodb';
 
 export interface UserDocument {

@@ -45,10 +45,10 @@ export class CaptureController {
 
   private readonly ingest = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const keyHeader = req.headers['x-finzo-key'];
+      const keyHeader = req.headers['x-fynvo-key'];
       const key = typeof keyHeader === 'string' ? keyHeader.trim() : '';
       if (!key) {
-        throw new UnauthorizedError('Missing x-finzo-key header.');
+        throw new UnauthorizedError('Missing x-fynvo-key header.');
       }
       const payload = ingestSchema.parse(req.body);
       const result = await this.captureService.ingest(key, payload);

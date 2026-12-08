@@ -112,7 +112,7 @@ if (result.status !== 0) {
 
 const hasKeystoreProps = existsSync(path.join(androidDir, 'keystore.properties'));
 const outputHints = {
-  assembleDebug: path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'Finzo-debug.apk'),
+  assembleDebug: path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'Fynvo-debug.apk'),
   assembleRelease: path.join(
     androidDir,
     'app',
@@ -120,10 +120,10 @@ const outputHints = {
     'outputs',
     'apk',
     'release',
-    hasKeystoreProps ? 'Finzo-release.apk' : 'Finzo-release-unsigned.apk'
+    hasKeystoreProps ? 'Fynvo-release.apk' : 'Fynvo-release-unsigned.apk'
   ),
-  bundleRelease: path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'Finzo-release.aab')
+  bundleRelease: path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'Fynvo-release.aab')
 };
 
-console.log(`\nFinzo Android build complete (${task}).`);
+console.log(`\nFynvo Android build complete (${task}).`);
 console.log(`Output: ${outputHints[task]}`);

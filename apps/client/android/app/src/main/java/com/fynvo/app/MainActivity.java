@@ -1,13 +1,13 @@
-package com.finzo.app;
+package com.fynvo.app;
 
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import com.finzo.app.capture.AutoCapturePlugin;
-import com.finzo.app.capture.CaptureConfigStore;
-import com.finzo.app.capture.ReceiptOcrHelper;
+import com.fynvo.app.capture.AutoCapturePlugin;
+import com.fynvo.app.capture.CaptureConfigStore;
+import com.fynvo.app.capture.ReceiptOcrHelper;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -61,7 +61,7 @@ public class MainActivity extends BridgeActivity {
 
         Intent deepLinkIntent = new Intent(intent);
         deepLinkIntent.setAction(Intent.ACTION_VIEW);
-        deepLinkIntent.setData(Uri.parse("finzo://capture?text=" + Uri.encode(extracted.trim())));
+        deepLinkIntent.setData(Uri.parse("fynvo://capture?text=" + Uri.encode(extracted.trim())));
         return deepLinkIntent;
     }
 
@@ -81,14 +81,14 @@ public class MainActivity extends BridgeActivity {
 
         if (imageUri == null) {
             if (extraCaption != null && !extraCaption.trim().isEmpty()) {
-                deliverCaptureDeepLink("finzo://capture?receipt=1&text=" + Uri.encode(extraCaption.trim()));
+                deliverCaptureDeepLink("fynvo://capture?receipt=1&text=" + Uri.encode(extraCaption.trim()));
             }
             return;
         }
 
         ReceiptOcrHelper.extractReceiptText(this, imageUri, (ocrText) -> {
             String combined = ((extraCaption != null ? extraCaption.trim() : "") + "\n" + (ocrText != null ? ocrText : "")).trim();
-            deliverCaptureDeepLink("finzo://capture?receipt=1&text=" + Uri.encode(combined));
+            deliverCaptureDeepLink("fynvo://capture?receipt=1&text=" + Uri.encode(combined));
         });
     }
 

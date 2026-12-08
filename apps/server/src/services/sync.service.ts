@@ -1,4 +1,4 @@
-import { SyncPullResponse, SyncPushRequest, SyncPushResponse } from '@finzo/shared';
+import { SyncPullResponse, SyncPushRequest, SyncPushResponse } from '@fynvo/shared';
 import {
   AccountRepository,
   BudgetRepository,

@@ -1,15 +1,15 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import com.finzo.app.widget.WidgetDataStore;
+import com.fynvo.app.widget.WidgetDataStore;
 import org.json.JSONObject;
 
 public class CaptureActionReceiver extends BroadcastReceiver {
 
-    public static final String ACTION_SAVE = "com.finzo.app.ACTION_CAPTURE_SAVE";
-    public static final String ACTION_DISMISS = "com.finzo.app.ACTION_CAPTURE_DISMISS";
+    public static final String ACTION_SAVE = "com.fynvo.app.ACTION_CAPTURE_SAVE";
+    public static final String ACTION_DISMISS = "com.fynvo.app.ACTION_CAPTURE_DISMISS";
     public static final String EXTRA_CAPTURE_ID = "capture_id";
 
     @Override
@@ -30,7 +30,7 @@ public class CaptureActionReceiver extends BroadcastReceiver {
                 String amt = saved.optString("amountDisplay", "transaction");
                 android.widget.Toast.makeText(
                     context.getApplicationContext(),
-                    "Saved " + amt + " to Finzo",
+                    "Saved " + amt + " to Fynvo",
                     android.widget.Toast.LENGTH_SHORT
                 ).show();
             }

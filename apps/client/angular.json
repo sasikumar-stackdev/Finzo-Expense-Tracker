@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "finzo-client": {
+    "fynvo-client": {
       "projectType": "application",
       "root": "",
       "sourceRoot": "src",
@@ -13,7 +13,7 @@
           "builder": "@angular-devkit/build-angular:application",
           "options": {
             "outputPath": {
-              "base": "dist/finzo-client",
+              "base": "dist/fynvo-client",
               "browser": ""
             },
             "allowedCommonJsDependencies": [
@@ -72,15 +72,15 @@
           "builder": "@angular-devkit/build-angular:dev-server",
           "options": {
             "prebundle": {
-              "exclude": ["@finzo/shared"]
+              "exclude": ["@fynvo/shared"]
             }
           },
           "configurations": {
             "production": {
-              "buildTarget": "finzo-client:build:production"
+              "buildTarget": "fynvo-client:build:production"
             },
             "development": {
-              "buildTarget": "finzo-client:build:development"
+              "buildTarget": "fynvo-client:build:development"
             }
           },
           "defaultConfiguration": "development"

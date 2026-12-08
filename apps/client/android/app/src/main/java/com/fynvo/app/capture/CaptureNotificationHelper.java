@@ -1,4 +1,4 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.Manifest;
 import android.app.NotificationChannel;
@@ -11,13 +11,13 @@ import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
-import com.finzo.app.MainActivity;
-import com.finzo.app.R;
+import com.fynvo.app.MainActivity;
+import com.fynvo.app.R;
 import org.json.JSONObject;
 
 public final class CaptureNotificationHelper {
 
-    public static final String CHANNEL_ID = "finzo_capture_confirm";
+    public static final String CHANNEL_ID = "fynvo_capture_confirm";
     private static final String CHANNEL_NAME = "Captured Transactions";
 
     private CaptureNotificationHelper() {}
@@ -33,7 +33,7 @@ public final class CaptureNotificationHelper {
                     CHANNEL_NAME,
                     NotificationManager.IMPORTANCE_HIGH
                 );
-                channel.setDescription("Confirmation alerts when Finzo captures a UPI or bank transaction");
+                channel.setDescription("Confirmation alerts when Fynvo captures a UPI or bank transaction");
                 nm.createNotificationChannel(channel);
             }
         }
@@ -70,7 +70,7 @@ public final class CaptureNotificationHelper {
 
         Intent editIntent = new Intent(ctx, MainActivity.class);
         editIntent.setAction(Intent.ACTION_VIEW);
-        editIntent.setData(Uri.parse("finzo://capture-confirm?id=" + Uri.encode(id)));
+        editIntent.setData(Uri.parse("fynvo://capture-confirm?id=" + Uri.encode(id)));
         editIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
         int immutableFlag = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
@@ -88,7 +88,7 @@ public final class CaptureNotificationHelper {
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setColor(ContextCompat.getColor(ctx, R.color.finzo_primary))
+            .setColor(ContextCompat.getColor(ctx, R.color.fynvo_primary))
             .setSubText(CaptureOverlayService.resolveAppLabel(packageName))
             .setContentTitle(title)
             .setContentText(summaryLine)

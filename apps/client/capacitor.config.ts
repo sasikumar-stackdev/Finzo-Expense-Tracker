@@ -1,9 +1,9 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.finzo.tracker',
-  appName: 'Finzo',
-  webDir: 'dist/finzo-client',
+  appId: 'com.fynvo.tracker',
+  appName: 'Fynvo',
+  webDir: 'dist/fynvo-client',
   server: {
     androidScheme: 'https'
   },

@@ -39,9 +39,9 @@ google-services.json
 local.properties
 
 # Local Personal Exports / Backups
-finzo-backup-*.json
-finzo-records-*.csv
-finzo-report-*.pdf
+fynvo-backup-*.json
+fynvo-records-*.csv
+fynvo-report-*.pdf
 
 # IDEs & OS Metadata
 .idea/

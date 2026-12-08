@@ -15,7 +15,7 @@ import {
   IonToolbar,
   ModalController
 } from '@ionic/angular/standalone';
-import { minorToMajor, parseMajorToMinor } from '@finzo/shared';
+import { minorToMajor, parseMajorToMinor } from '@fynvo/shared';
 import { AccountWithBalance, FinanceStore } from '../../core/finance.store';
 import { ACCOUNT_ICON_CHOICES } from '../../core/icons';
 import { TransactionModalComponent } from '../transaction-modal/transaction-modal.component';

@@ -47,7 +47,7 @@ import { ImportService, LoadedStatementWorkbook, ParsedCsvRow } from '../../core
     <ion-content class="ion-padding">
       <div class="imp-wrap">
         <div class="mm-card picker-card">
-          <p class="mm-muted">Supports Bank Excel (.xlsx, .xls, .ods) and CSV / Finzo exports with automatic header detection, categorization, and duplicate detection.</p>
+          <p class="mm-muted">Supports Bank Excel (.xlsx, .xls, .ods) and CSV / Fynvo exports with automatic header detection, categorization, and duplicate detection.</p>
           <div class="picker-actions">
             <ion-button (click)="statementInput.click()">Choose Excel / CSV File</ion-button>
             <input

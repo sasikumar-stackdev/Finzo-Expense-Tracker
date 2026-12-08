@@ -3,7 +3,7 @@ import { Component, effect, inject, Injector, OnInit } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { TransactionType } from '@finzo/shared';
+import { TransactionType } from '@fynvo/shared';
 import { IonApp, IonSpinner, ModalController } from '@ionic/angular/standalone';
 import { AutoCaptureService } from './core/auto-capture.service';
 import { FinanceStore } from './core/finance.store';
@@ -21,7 +21,7 @@ import { PinLockComponent } from './shared/pin-lock.component';
       @if (!store.initialized()) {
         <div class="boot-screen">
           <ion-spinner name="crescent" color="primary"></ion-spinner>
-          <p>Loading Finzo...</p>
+          <p>Loading Fynvo...</p>
         </div>
       } @else {
         <router-outlet></router-outlet>
@@ -66,7 +66,7 @@ export class AppComponent implements OnInit {
       });
 
       const launched = await App.getLaunchUrl();
-      if (launched?.url?.startsWith('finzo://')) {
+      if (launched?.url?.startsWith('fynvo://')) {
         void this.handleDeepLink(launched.url);
       } else {
         const pendingShare = await this.autoCapture.consumePendingShareUrl();
@@ -91,7 +91,7 @@ export class AppComponent implements OnInit {
   }
 
   private async handleDeepLink(rawUrl: string): Promise<void> {
-    if (!rawUrl.startsWith('finzo://')) return;
+    if (!rawUrl.startsWith('fynvo://')) return;
     if (this.pinService.isLocked()) {
       this.pendingDeepLink = rawUrl;
       return;

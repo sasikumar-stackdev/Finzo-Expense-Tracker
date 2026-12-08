@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/finzo_card_bg"
+    android:background="@drawable/fynvo_card_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingLeft="10dp"
@@ -22,7 +22,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="TODAY"
-            android:textColor="@color/finzo_text_muted"
+            android:textColor="@color/fynvo_text_muted"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -33,7 +33,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="₹0"
-            android:textColor="@color/finzo_text"
+            android:textColor="@color/fynvo_text"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -44,10 +44,10 @@
         android:layout_height="34dp"
         android:layout_marginEnd="5dp"
         android:layout_weight="1"
-        android:background="@drawable/finzo_pill_expense"
+        android:background="@drawable/fynvo_pill_expense"
         android:gravity="center"
         android:text="- Exp"
-        android:textColor="@color/finzo_expense"
+        android:textColor="@color/fynvo_expense"
         android:textSize="12sp"
         android:textStyle="bold" />
 
@@ -57,10 +57,10 @@
         android:layout_height="34dp"
         android:layout_marginEnd="5dp"
         android:layout_weight="1"
-        android:background="@drawable/finzo_pill_income"
+        android:background="@drawable/fynvo_pill_income"
         android:gravity="center"
         android:text="+ Inc"
-        android:textColor="@color/finzo_income"
+        android:textColor="@color/fynvo_income"
         android:textSize="12sp"
         android:textStyle="bold" />
 
@@ -69,10 +69,10 @@
         android:layout_width="0dp"
         android:layout_height="34dp"
         android:layout_weight="1"
-        android:background="@drawable/finzo_pill_transfer"
+        android:background="@drawable/fynvo_pill_transfer"
         android:gravity="center"
         android:text="⇄ Xfer"
-        android:textColor="@color/finzo_transfer"
+        android:textColor="@color/fynvo_transfer"
         android:textSize="12sp"
         android:textStyle="bold" />
 </LinearLayout>

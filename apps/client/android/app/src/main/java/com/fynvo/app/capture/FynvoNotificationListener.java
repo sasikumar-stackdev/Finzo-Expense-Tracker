@@ -1,4 +1,4 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.app.Notification;
 import android.content.ComponentName;
@@ -13,14 +13,14 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-public class FinzoNotificationListener extends NotificationListenerService {
+public class FynvoNotificationListener extends NotificationListenerService {
 
     public static final String PREFS_NAME = CaptureConfigStore.PREFS_NAME;
     public static final String KEY_ENABLED = CaptureConfigStore.KEY_ENABLED;
     public static final String KEY_QUEUE = CaptureConfigStore.KEY_QUEUE;
 
     private static final Set<String> IGNORED_PACKAGES = new HashSet<>(Arrays.asList(
-        "com.finzo.app",
+        "com.fynvo.tracker",
         "android",
         "com.android.systemui",
         "com.android.providers.downloads",
@@ -115,7 +115,7 @@ public class FinzoNotificationListener extends NotificationListenerService {
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            requestRebind(new ComponentName(this, FinzoNotificationListener.class));
+            requestRebind(new ComponentName(this, FynvoNotificationListener.class));
         }
     }
 

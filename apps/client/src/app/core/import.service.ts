@@ -5,7 +5,7 @@ import {
   matchCategoryForText,
   parseMajorToMinor,
   TransactionType
-} from '@finzo/shared';
+} from '@fynvo/shared';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import { FinanceStore } from './finance.store';

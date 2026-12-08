@@ -1,4 +1,4 @@
-import { Account, AppSettings, Category } from '@finzo/shared';
+import { Account, AppSettings, Category } from '@fynvo/shared';
 
 export function createUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

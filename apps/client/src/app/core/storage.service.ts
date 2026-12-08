@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Account, AppSettings, Budget, CapturedDraft, Category, RecurringRule, Transaction } from '@finzo/shared';
+import { Account, AppSettings, Budget, CapturedDraft, Category, RecurringRule, Transaction } from '@fynvo/shared';
 
 export type StoreCollectionName =
   | 'accounts'
@@ -9,7 +9,7 @@ export type StoreCollectionName =
   | 'recurring_rules'
   | 'captured_drafts';
 
-const DB_NAME = 'finzo_offline_db';
+const DB_NAME = 'fynvo_offline_db';
 const DB_VERSION = 2;
 const SETTINGS_STORE = 'settings';
 const SETTINGS_KEY = 'app_settings';

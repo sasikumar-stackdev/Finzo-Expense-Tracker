@@ -18,7 +18,7 @@ import {
   ModalController,
   ToastController
 } from '@ionic/angular/standalone';
-import { CapturedDraft, computeLineItemsTotalMinor, Transaction, TransactionLineItem, TransactionType } from '@finzo/shared';
+import { CapturedDraft, computeLineItemsTotalMinor, Transaction, TransactionLineItem, TransactionType } from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { createUuid } from '../../core/seed';
 import { ClearConfirmDialogComponent } from '../../shared/clear-confirm-dialog.component';
@@ -1007,7 +1007,7 @@ export class RecordsPage {
 
     const modal = await this.modalCtrl.create({
       component: ClearConfirmDialogComponent,
-      cssClass: 'finzo-confirm-modal',
+      cssClass: 'fynvo-confirm-modal',
       componentProps: {
         title: `Clear ${scopeLabel}?`,
         scopeTag,

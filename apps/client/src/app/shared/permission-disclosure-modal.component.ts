@@ -30,9 +30,9 @@ export type DisclosurePermissionMode = 'notifications' | 'overlay';
         <h3>{{ mode === 'notifications' ? 'Notification Access' : 'Display Over Other Apps' }}</h3>
         <p class="lead mm-muted">
           @if (mode === 'notifications') {
-            Finzo optionally uses Android Notification Access to detect incoming payment alerts without requiring any SMS permissions.
+            Fynvo optionally uses Android Notification Access to detect incoming payment alerts without requiring any SMS permissions.
           } @else {
-            Finzo optionally uses Display Over Other Apps so you can review or save a captured payment right away.
+            Fynvo optionally uses Display Over Other Apps so you can review or save a captured payment right away.
           }
         </p>
 
@@ -46,7 +46,7 @@ export type DisclosurePermissionMode = 'notifications' | 'overlay';
               @if (mode === 'notifications') {
                 <span>Only incoming payment &amp; bank notification text on your device. Personal chats, social apps, and non-financial alerts are ignored.</span>
               } @else {
-                <span>No screen content from other apps is recorded or captured; Finzo only draws a compact confirmation card when an expense alert arrives.</span>
+                <span>No screen content from other apps is recorded or captured; Fynvo only draws a compact confirmation card when an expense alert arrives.</span>
               }
             </div>
           </div>

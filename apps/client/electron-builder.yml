@@ -1,9 +1,9 @@
-appId: com.finzo.tracker
-productName: Finzo
+appId: com.fynvo.tracker
+productName: Fynvo
 directories:
   output: release
 files:
-  - dist/finzo-client/**/*
+  - dist/fynvo-client/**/*
   - electron/**/*
   - package.json
 win:

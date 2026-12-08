@@ -14,7 +14,7 @@ import {
   IonTitle,
   IonToolbar
 } from '@ionic/angular/standalone';
-import { Category, CategoryType } from '@finzo/shared';
+import { Category, CategoryType } from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { CATEGORY_ICON_CHOICES } from '../../core/icons';
 

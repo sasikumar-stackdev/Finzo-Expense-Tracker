@@ -28,7 +28,7 @@ import {
   Transaction,
   TransactionLineItem,
   TransactionType
-} from '@finzo/shared';
+} from '@fynvo/shared';
 import { createDefaultSettings, createSeedAccounts, createSeedCategories, createUuid } from './seed';
 import { StorageService } from './storage.service';
 import { ThemeService } from './theme.service';

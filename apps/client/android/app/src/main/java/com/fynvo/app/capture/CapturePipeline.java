@@ -1,9 +1,9 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.content.Context;
 import android.os.Build;
 import android.provider.Settings;
-import com.finzo.app.widget.WidgetDataStore;
+import com.fynvo.app.widget.WidgetDataStore;
 import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONObject;

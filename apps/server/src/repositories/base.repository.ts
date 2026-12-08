@@ -1,4 +1,4 @@
-import { SyncableEntity } from '@finzo/shared';
+import { SyncableEntity } from '@fynvo/shared';
 import { AnyBulkWriteOperation, Collection, Filter, OptionalUnlessRequiredId, WithId } from 'mongodb';
 import { MongoDatabase } from '../database/mongo-database.js';
 import { UserScopedDocument } from '../models/documents.js';

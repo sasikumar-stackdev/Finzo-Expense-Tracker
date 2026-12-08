@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { ThemeMode } from '@finzo/shared';
+import { ThemeMode } from '@fynvo/shared';
 
 export interface AccentPreset {
   name: string;

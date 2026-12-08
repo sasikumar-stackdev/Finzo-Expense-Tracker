@@ -14,7 +14,7 @@ import { PinService } from '../core/pin.service';
           <ion-icon name="lock-closed-outline"></ion-icon>
         </div>
         <h2>Enter Passcode</h2>
-        <p class="mm-muted">Unlock Finzo</p>
+        <p class="mm-muted">Unlock Fynvo</p>
 
         <div class="dots">
           @for (i of [0, 1, 2, 3]; track i) {

@@ -1,4 +1,4 @@
-import { AuthResponse, AuthUserDto } from '@finzo/shared';
+import { AuthResponse, AuthUserDto } from '@fynvo/shared';
 import bcrypt from 'bcryptjs';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';

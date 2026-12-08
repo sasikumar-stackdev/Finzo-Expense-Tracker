@@ -1,4 +1,4 @@
-package com.finzo.app.widget;
+package com.fynvo.app.widget;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -9,10 +9,10 @@ import android.content.Intent;
 import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
-import com.finzo.app.MainActivity;
-import com.finzo.app.R;
+import com.fynvo.app.MainActivity;
+import com.fynvo.app.R;
 
-public class FinzoSummaryWidgetProvider extends AppWidgetProvider {
+public class FynvoSummaryWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -24,7 +24,7 @@ public class FinzoSummaryWidgetProvider extends AppWidgetProvider {
     public static void updateAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinzoSummaryWidgetProvider.class));
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, FynvoSummaryWidgetProvider.class));
         for (int id : ids) {
             updateWidget(context, manager, id);
         }
@@ -32,7 +32,7 @@ public class FinzoSummaryWidgetProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager manager, int widgetId) {
         WidgetDataStore.Snapshot snap = WidgetDataStore.load(ctx);
-        RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_finzo_summary);
+        RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_fynvo_summary);
 
         views.setTextViewText(R.id.widget_month_label, snap.monthLabel);
         views.setTextViewText(R.id.widget_today_expense, snap.todayExpense);
@@ -47,10 +47,10 @@ public class FinzoSummaryWidgetProvider extends AppWidgetProvider {
         }
 
         views.setOnClickPendingIntent(R.id.widget_header_row, createLaunchIntent(ctx, 200, null));
-        views.setOnClickPendingIntent(R.id.widget_pending_badge, createLaunchIntent(ctx, 201, "finzo://review-pending"));
-        views.setOnClickPendingIntent(R.id.widget_btn_expense, createLaunchIntent(ctx, 202, "finzo://quick-add?type=expense"));
-        views.setOnClickPendingIntent(R.id.widget_btn_income, createLaunchIntent(ctx, 203, "finzo://quick-add?type=income"));
-        views.setOnClickPendingIntent(R.id.widget_btn_transfer, createLaunchIntent(ctx, 204, "finzo://quick-add?type=transfer"));
+        views.setOnClickPendingIntent(R.id.widget_pending_badge, createLaunchIntent(ctx, 201, "fynvo://review-pending"));
+        views.setOnClickPendingIntent(R.id.widget_btn_expense, createLaunchIntent(ctx, 202, "fynvo://quick-add?type=expense"));
+        views.setOnClickPendingIntent(R.id.widget_btn_income, createLaunchIntent(ctx, 203, "fynvo://quick-add?type=income"));
+        views.setOnClickPendingIntent(R.id.widget_btn_transfer, createLaunchIntent(ctx, 204, "fynvo://quick-add?type=transfer"));
 
         manager.updateAppWidget(widgetId, views);
     }

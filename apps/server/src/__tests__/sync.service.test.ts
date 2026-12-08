@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Account, Budget, Category, Transaction } from '@finzo/shared';
+import { Account, Budget, Category, Transaction } from '@fynvo/shared';
 import { SyncService } from '../services/sync.service.js';
 import { CaptureService } from '../services/capture.service.js';
 import {
@@ -128,7 +128,7 @@ describe('CaptureService webhook ingestion', () => {
     );
 
     const key = await captureService.createOrRotateKey('user-1');
-    assert.ok(key.startsWith('fz_'));
+    assert.ok(key.startsWith('fv_'));
 
     const res = await captureService.ingest(key, {
       text: 'Paid ₹320.00 to Swiggy via GPay',

@@ -26,22 +26,22 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="finzo" />
+                <data android:scheme="fynvo" />
             </intent-filter>
 
-            <intent-filter android:label="Capture in Finzo">
+            <intent-filter android:label="Capture in Fynvo">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/*" />
             </intent-filter>
 
-            <intent-filter android:label="Scan Receipt in Finzo">
+            <intent-filter android:label="Scan Receipt in Fynvo">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
 
-            <intent-filter android:label="Capture in Finzo">
+            <intent-filter android:label="Capture in Fynvo">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
@@ -50,8 +50,8 @@
         </activity>
 
         <service
-            android:name=".capture.FinzoNotificationListener"
-            android:label="Finzo Auto Capture"
+            android:name=".capture.FynvoNotificationListener"
+            android:label="Fynvo Auto Capture"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -68,27 +68,27 @@
             android:exported="false" />
 
         <receiver
-            android:name=".widget.FinzoSummaryWidgetProvider"
-            android:label="Finzo Summary &amp; Quick Add"
+            android:name=".widget.FynvoSummaryWidgetProvider"
+            android:label="Fynvo Summary &amp; Quick Add"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_finzo_summary_info" />
+                android:resource="@xml/widget_fynvo_summary_info" />
         </receiver>
 
         <receiver
-            android:name=".widget.FinzoQuickAddWidgetProvider"
-            android:label="Finzo Quick Add Bar"
+            android:name=".widget.FynvoQuickAddWidgetProvider"
+            android:label="Fynvo Quick Add Bar"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_finzo_quick_add_info" />
+                android:resource="@xml/widget_fynvo_quick_add_info" />
         </receiver>
 
         <provider

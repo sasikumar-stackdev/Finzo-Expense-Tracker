@@ -1,5 +1,5 @@
 {
-  "name": "@finzo/client",
+  "name": "@fynvo/client",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -35,7 +35,7 @@
     "@capacitor/ios": "^7.0.0",
     "@capacitor/preferences": "^7.0.0",
     "@capacitor/share": "^7.0.0",
-    "@finzo/shared": "*",
+    "@fynvo/shared": "*",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/plus-jakarta-sans": "^5.3.0",
     "@ionic/angular": "^8.4.0",

@@ -47,13 +47,13 @@ export class PinService {
   }
 
   private async hashPin(pin: string): Promise<string> {
-    const data = new TextEncoder().encode(`finzo-pin:${pin}`);
+    const data = new TextEncoder().encode(`fynvo-pin:${pin}`);
     if (typeof crypto !== 'undefined' && crypto.subtle) {
       const digest = await crypto.subtle.digest('SHA-256', data);
       return Array.from(new Uint8Array(digest))
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
     }
-    return btoa(`finzo-pin:${pin}`);
+    return btoa(`fynvo-pin:${pin}`);
   }
 }

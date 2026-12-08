@@ -7,7 +7,7 @@ import {
   parseMajorToMinor,
   parseTransactionText,
   Transaction
-} from '@finzo/shared';
+} from '@fynvo/shared';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { UnauthorizedError } from '../errors/http-error.js';
 import {
@@ -26,7 +26,7 @@ export class CaptureService {
   ) {}
 
   public async createOrRotateKey(userId: string): Promise<string> {
-    const plainKey = `fz_${randomBytes(24).toString('hex')}`;
+    const plainKey = `fv_${randomBytes(24).toString('hex')}`;
     const keyHash = this.hashKey(plainKey);
     await this.captureKeyRepo.upsertUserKey(userId, randomUUID(), keyHash);
     return plainKey;
@@ -35,7 +35,7 @@ export class CaptureService {
   public async ingest(plainKey: string, payload: CaptureIngestRequest): Promise<CaptureIngestResponse> {
     const keyDoc = await this.captureKeyRepo.findByKeyHash(this.hashKey(plainKey));
     if (!keyDoc) {
-      throw new UnauthorizedError('Invalid Finzo capture webhook key.');
+      throw new UnauthorizedError('Invalid Fynvo capture webhook key.');
     }
 
     const userId = keyDoc.userId;

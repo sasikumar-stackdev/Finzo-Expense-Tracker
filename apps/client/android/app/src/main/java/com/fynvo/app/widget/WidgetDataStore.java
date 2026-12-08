@@ -1,4 +1,4 @@
-package com.finzo.app.widget;
+package com.fynvo.app.widget;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -7,7 +7,7 @@ import java.util.Locale;
 
 public final class WidgetDataStore {
 
-    private static final String PREFS_NAME = "finzo_widget_state";
+    private static final String PREFS_NAME = "fynvo_widget_state";
     private static final String KEY_TODAY_EXPENSE = "today_expense";
     private static final String KEY_MONTH_EXPENSE = "month_expense";
     private static final String KEY_MONTH_INCOME = "month_income";
@@ -103,8 +103,8 @@ public final class WidgetDataStore {
     }
 
     public static void refreshAll(Context ctx) {
-        FinzoSummaryWidgetProvider.updateAll(ctx);
-        FinzoQuickAddWidgetProvider.updateAll(ctx);
+        FynvoSummaryWidgetProvider.updateAll(ctx);
+        FynvoQuickAddWidgetProvider.updateAll(ctx);
     }
 
     private static String formatMinor(long minor, String symbol, int decimals) {

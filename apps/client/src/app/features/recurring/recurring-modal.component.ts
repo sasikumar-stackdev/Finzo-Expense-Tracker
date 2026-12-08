@@ -14,7 +14,7 @@ import {
   IonToolbar,
   ModalController
 } from '@ionic/angular/standalone';
-import { parseMajorToMinor, RecurringFrequency, TransactionType } from '@finzo/shared';
+import { parseMajorToMinor, RecurringFrequency, TransactionType } from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 
 @Component({

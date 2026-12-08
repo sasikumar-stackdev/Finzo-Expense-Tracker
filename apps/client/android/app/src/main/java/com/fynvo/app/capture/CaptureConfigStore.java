@@ -1,4 +1,4 @@
-package com.finzo.app.capture;
+package com.fynvo.app.capture;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -8,7 +8,7 @@ import org.json.JSONObject;
 
 public final class CaptureConfigStore {
 
-    public static final String PREFS_NAME = "finzo_auto_capture";
+    public static final String PREFS_NAME = "fynvo_auto_capture";
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_AUTO_POST = "auto_post";
     public static final String KEY_POPUP_ENABLED = "popup_enabled";

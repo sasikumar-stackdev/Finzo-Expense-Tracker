@@ -12,14 +12,14 @@ if (keystorePropertiesFile.exists()) {
 }
 
 base {
-    archivesName = "Finzo"
+    archivesName = "Fynvo"
 }
 
 android {
-    namespace "com.finzo.app"
+    namespace "com.fynvo.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.finzo.tracker"
+        applicationId "com.fynvo.tracker"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
