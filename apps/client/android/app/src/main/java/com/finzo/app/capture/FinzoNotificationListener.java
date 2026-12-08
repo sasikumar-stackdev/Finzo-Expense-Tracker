@@ -125,7 +125,7 @@ public class FinzoNotificationListener extends NotificationListenerService {
         if (!CaptureConfigStore.isEnabled(this)) return;
 
         String pkg = sbn.getPackageName();
-        if (pkg == null || IGNORED_PACKAGES.contains(pkg)) {
+        if (pkg == null || getPackageName().equals(pkg) || IGNORED_PACKAGES.contains(pkg)) {
             return;
         }
 

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.finzo.app',
+  appId: 'com.finzo.tracker',
   appName: 'Finzo',
   webDir: 'dist/finzo-client',
   server: {

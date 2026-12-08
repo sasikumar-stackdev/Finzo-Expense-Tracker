@@ -1,4 +1,4 @@
-appId: com.finzo.app
+appId: com.finzo.tracker
 productName: Finzo
 directories:
   output: release
