@@ -184,7 +184,7 @@ import { RecurringModalComponent } from '../recurring/recurring-modal.component'
             ></ion-checkbox>
             <div class="capture-check-copy">
               <div class="capture-check-title">Auto-Save high-confidence alerts</div>
-              <div class="mm-muted capture-check-sub">Unchecked = Pending Review inbox</div>
+              <div class="mm-muted capture-check-sub">Saves silently with no popup (uncheck for quick popup / Pending Review)</div>
             </div>
           </div>
 

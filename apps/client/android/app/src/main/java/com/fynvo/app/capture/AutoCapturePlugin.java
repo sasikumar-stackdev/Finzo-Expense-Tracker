@@ -1,6 +1,7 @@
 package com.fynvo.app.capture;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -56,6 +57,12 @@ public class AutoCapturePlugin extends Plugin {
     }
 
     @Override
+    protected void handleOnStop() {
+        appForegrounded = false;
+        super.handleOnStop();
+    }
+
+    @Override
     protected void handleOnDestroy() {
         appForegrounded = false;
         activeInstance = new WeakReference<>(null);
@@ -72,6 +79,12 @@ public class AutoCapturePlugin extends Plugin {
             return false;
         }
         try {
+            Activity activity = plugin.getActivity();
+            // Only treat as live in-app capture when Fynvo's window actually has focus;
+            // if user switched to WhatsApp, notification shade, or split-screen, show the popup.
+            if (activity == null || activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()) {
+                return false;
+            }
             JSObject payload = JSObject.fromJSONObject(item);
             plugin.notifyListeners("captureReceived", payload);
             return true;

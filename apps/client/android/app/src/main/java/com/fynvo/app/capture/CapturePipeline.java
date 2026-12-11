@@ -78,7 +78,7 @@ public final class CapturePipeline {
             if (CaptureConfigStore.isPopupEnabled(appCtx)) {
                 boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(appCtx);
                 if (canOverlay) {
-                    CaptureOverlayService.show(appCtx, itemId);
+                    CaptureOverlayService.show(appCtx, itemId, entry);
                 } else {
                     CaptureNotificationHelper.showConfirmationNotification(appCtx, entry);
                 }
