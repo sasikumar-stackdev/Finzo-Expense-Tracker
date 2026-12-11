@@ -4,3 +4,4 @@ export * from './utils/calculator.js';
 export * from './utils/period.js';
 export * from './utils/transaction-parser.js';
 export * from './utils/split.js';
+export * from './utils/merchant-rules.js';

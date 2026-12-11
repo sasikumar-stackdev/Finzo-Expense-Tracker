@@ -11,12 +11,14 @@ import {
   IonSegmentButton,
   IonTitle,
   IonToolbar,
-  ModalController
+  ModalController,
+  ToastController
 } from '@ionic/angular/standalone';
 import {
   CapturedDraft,
   computeLineItemsTotalMinor,
   evaluateCalculatorExpression,
+  matchMerchantRule,
   minorToMajor,
   parseMajorToMinor,
   shouldAutoSyncLineItems,
@@ -448,7 +450,12 @@ import { SplitExpenseModalComponent } from '../splits/split-expense-modal.compon
 })
 export class TransactionModalComponent implements OnInit {
   private readonly modalCtrl = inject(ModalController);
+  private readonly toastCtrl = inject(ToastController);
   readonly store = inject(FinanceStore);
+
+  private initialNote = '';
+  private initialCategoryId = '';
+  private initialAccountId = '';
 
   @Input() existing?: Transaction;
   @Input() presetAccountId?: string;
@@ -507,6 +514,9 @@ export class TransactionModalComponent implements OnInit {
         this.items.set([...this.existing.items]);
         this.showItemsEditor.set(true);
       }
+      this.initialNote = this.existing.note;
+      this.initialCategoryId = this.existing.categoryId ?? '';
+      this.initialAccountId = this.existing.accountId;
     } else if (this.presetDraft) {
       this.txType.set(this.presetDraft.type);
       this.accountId.set(this.presetDraft.accountId || accounts[0]?.id || '');
@@ -517,6 +527,9 @@ export class TransactionModalComponent implements OnInit {
       this.expression.set(String(minorToMajor(this.presetDraft.amountMinor, this.store.settings().decimalPlaces)));
       this.autoSyncItemsTotal.set(shouldAutoSyncLineItems(this.presetDraft.amountMinor));
       this.showCategoryGrid.set(false);
+      this.initialNote = this.presetDraft.note;
+      this.initialCategoryId = this.categoryId();
+      this.initialAccountId = this.accountId();
     } else {
       this.txType.set(this.presetType ?? 'expense');
       const firstAcc = this.presetAccountId ?? accounts[0]?.id ?? '';
@@ -633,17 +646,62 @@ export class TransactionModalComponent implements OnInit {
   async save(): Promise<void> {
     if (!this.canSave()) return;
     const occurredAt = new Date(this.occurredAtLocal()).toISOString();
+    const cleanNote = this.note().trim();
+    const catId = this.txType() === 'transfer' ? null : this.categoryId();
+    const accId = this.accountId();
+
     const saved = await this.store.saveTransaction({
       id: this.existing?.id,
       type: this.txType(),
       amountMinor: this.evaluatedMinor(),
-      accountId: this.accountId(),
+      accountId: accId,
       toAccountId: this.txType() === 'transfer' ? this.toAccountId() : null,
-      categoryId: this.txType() === 'transfer' ? null : this.categoryId(),
-      note: this.note(),
+      categoryId: catId,
+      note: cleanNote,
       occurredAt,
       items: this.items()
     });
+
+    if (this.txType() !== 'transfer' && (this.existing || this.presetDraft)) {
+      const changed =
+        cleanNote !== this.initialNote ||
+        (catId ?? '') !== this.initialCategoryId ||
+        accId !== this.initialAccountId;
+
+      if (changed) {
+        const rawSource =
+          this.presetDraft?.rawText ||
+          this.presetDraft?.merchant ||
+          this.initialNote ||
+          cleanNote;
+        const learned = await this.store.learnMerchantRuleFromCorrection({
+          rawSource,
+          cleanName: cleanNote || rawSource,
+          categoryId: catId,
+          accountId: accId
+        });
+        if (learned) {
+          if (this.presetDraft) {
+            await this.store.recordRuleMatchAndAutoSplit(saved, learned);
+          }
+          const toast = await this.toastCtrl.create({
+            message: `Learned rule: "${learned.matchPattern}" → ${learned.cleanName}`,
+            duration: 2000,
+            position: 'bottom'
+          });
+          await toast.present();
+        }
+      } else if (this.presetDraft) {
+        const matchedRule = matchMerchantRule(
+          `${this.presetDraft.rawText} ${this.presetDraft.merchant} ${cleanNote}`,
+          this.store.activeMerchantRules()
+        );
+        if (matchedRule) {
+          await this.store.recordRuleMatchAndAutoSplit(saved, matchedRule);
+        }
+      }
+    }
+
     await this.modalCtrl.dismiss(saved, 'saved');
   }
 

@@ -1,8 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import {
+  cleanMerchantName,
   computeDedupeHash,
   matchAccountForText,
   matchCategoryForText,
+  matchMerchantRule,
   parseMajorToMinor,
   TransactionType
 } from '@fynvo/shared';
@@ -18,6 +20,8 @@ export interface ParsedCsvRow {
   accountId: string;
   categoryId: string | null;
   note: string;
+  rawNote: string;
+  matchedRuleId?: string | null;
   occurredAt: string;
 }
 
@@ -207,12 +211,28 @@ export class ImportService {
       if (amountMinor <= 0) continue;
 
       const occurredAt = parseCellDate(dateCell);
+      const rawNoteText = (noteRaw || categoryRaw || 'Imported record').trim();
       const searchText = `${categoryRaw} ${noteRaw}`.trim();
+      const matchedRule = matchMerchantRule(searchText, this.store.activeMerchantRules());
+
+      const ruleAcc = matchedRule?.accountId
+        ? accounts.find((a) => a.id === matchedRule.accountId)
+        : undefined;
       const matchedAcc = fallbackAccountId
         ? accounts.find((a) => a.id === fallbackAccountId)
-        : matchAccountForText(accountRaw || `${searchText} ${preambleText}`, accounts, defaultAccId);
-      const matchedCat = type === 'transfer' ? null : matchCategoryForText(searchText, type, categories);
-      const note = (noteRaw || categoryRaw || 'Imported record').trim();
+        : ruleAcc ?? matchAccountForText(accountRaw || `${searchText} ${preambleText}`, accounts, defaultAccId);
+
+      const ruleCat =
+        matchedRule?.categoryId && type !== 'transfer'
+          ? categories.find((c) => c.id === matchedRule.categoryId && c.type === type)
+          : undefined;
+      const cleanedPayee = matchedRule?.cleanName || cleanMerchantName(noteRaw || '');
+      const matchedCat =
+        type === 'transfer'
+          ? null
+          : ruleCat ?? matchCategoryForText(`${cleanedPayee} ${searchText}`, type, categories);
+
+      const note = cleanedPayee || rawNoteText;
       const hash = computeDedupeHash(type, amountMinor, note, occurredAt);
       const isDuplicate = existingHashes.has(hash);
 
@@ -224,6 +244,8 @@ export class ImportService {
         accountId: matchedAcc?.id ?? defaultAccId,
         categoryId: matchedCat?.id ?? null,
         note,
+        rawNote: rawNoteText,
+        matchedRuleId: matchedRule?.id ?? null,
         occurredAt
       });
     }
@@ -233,7 +255,7 @@ export class ImportService {
 
   async commitRows(rows: readonly ParsedCsvRow[]): Promise<{ imported: number; skippedDuplicates: number }> {
     const selected = rows.filter((r) => r.include && r.accountId);
-    return this.store.importBatchTransactions(
+    const result = await this.store.importBatchTransactions(
       selected.map((r) => ({
         type: r.type,
         amountMinor: r.amountMinor,
@@ -244,6 +266,26 @@ export class ImportService {
         occurredAt: r.occurredAt
       }))
     );
+
+    // Apply auto-split rules / hit counts on newly imported transactions when rules matched
+    const rulesById = new Map(this.store.activeMerchantRules().map((r) => [r.id, r]));
+    const activeTxs = this.store.activeTransactions();
+    for (const row of selected) {
+      if (!row.matchedRuleId) continue;
+      const rule = rulesById.get(row.matchedRuleId);
+      if (!rule) continue;
+      const matchedTx = activeTxs.find(
+        (t) =>
+          t.amountMinor === row.amountMinor &&
+          t.occurredAt === row.occurredAt &&
+          t.note === row.note.trim()
+      );
+      if (matchedTx) {
+        await this.store.recordRuleMatchAndAutoSplit(matchedTx, rule);
+      }
+    }
+
+    return result;
   }
 
   private wrapWorkbook(fileName: string, workbook: XLSX.WorkBook): LoadedStatementWorkbook {

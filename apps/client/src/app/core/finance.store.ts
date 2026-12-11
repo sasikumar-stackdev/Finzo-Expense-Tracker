@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import {
   Account,
   advanceRecurringIsoDate,
+  allocateEqualMinor,
   AppSettings,
   BackupPayload,
   Budget,
@@ -9,18 +10,22 @@ import {
   CaptureSource,
   Category,
   CategoryType,
+  cleanMerchantName,
   computeDedupeHash,
   computeLineItemsTotalMinor,
   computePairwiseBalancesForSelf,
   computeSimplifiedDebts,
   DateRange,
   DebtTransfer,
+  extractLearnPattern,
   formatMinorAmount,
   formatPeriodLabel,
   getMonthKey,
   getPeriodRange,
   matchAccountForText,
   matchCategoryForText,
+  matchMerchantRule,
+  MerchantRule,
   normalizeLineItems,
   parseTransactionText,
   PeriodGranularity,
@@ -79,6 +84,7 @@ export class FinanceStore {
   private readonly _splitMembers = signal<SplitMember[]>([]);
   private readonly _splitGroups = signal<SplitGroup[]>([]);
   private readonly _splitExpenses = signal<SplitExpense[]>([]);
+  private readonly _merchantRules = signal<MerchantRule[]>([]);
   private readonly _settings = signal<AppSettings>(createDefaultSettings());
 
   readonly periodGranularity = signal<PeriodGranularity>('monthly');
@@ -179,6 +185,17 @@ export class FinanceStore {
   });
 
   readonly splitNetMinor = computed(() => this.splitOwedToYouMinor() - this.splitYouOweMinor());
+
+  readonly activeMerchantRules = computed(() =>
+    this._merchantRules()
+      .filter((r) => !r.deletedAt)
+      .sort(
+        (a, b) =>
+          b.hitCount - a.hitCount ||
+          b.matchPattern.length - a.matchPattern.length ||
+          a.cleanName.localeCompare(b.cleanName)
+      )
+  );
 
   readonly activeRecurringRules = computed(() =>
     this._recurringRules()
@@ -354,6 +371,7 @@ export class FinanceStore {
       splitMembers,
       splitGroups,
       splitExpenses,
+      merchantRules,
       savedSettings
     ] = await Promise.all([
       this.storage.getAll<Account>('accounts'),
@@ -365,6 +383,7 @@ export class FinanceStore {
       this.storage.getAll<SplitMember>('split_members'),
       this.storage.getAll<SplitGroup>('split_groups'),
       this.storage.getAll<SplitExpense>('split_expenses'),
+      this.storage.getAll<MerchantRule>('merchant_rules'),
       this.storage.getSettings()
     ]);
 
@@ -410,6 +429,7 @@ export class FinanceStore {
     this._splitMembers.set(finalSplitMembers);
     this._splitGroups.set(splitGroups);
     this._splitExpenses.set(splitExpenses);
+    this._merchantRules.set(merchantRules);
     this._settings.set(finalSettings);
     this.theme.applyMode(finalSettings.themeMode, finalSettings.accentColor);
     this._initialized.set(true);
@@ -761,23 +781,50 @@ export class FinanceStore {
       return { status: 'duplicate' };
     }
 
+    const haystack = `${parsed.merchant} ${rawText}`;
+    const matchedRule = matchMerchantRule(haystack, this.activeMerchantRules());
+    const cleanedMerchant =
+      matchedRule?.cleanName ||
+      cleanMerchantName(parsed.merchant) ||
+      cleanMerchantName(parsed.note) ||
+      parsed.merchant;
+
+    const ruleAccount =
+      matchedRule?.accountId
+        ? this.activeAccounts().find((a) => a.id === matchedRule.accountId)
+        : undefined;
     const account =
       (options?.accountId ? this.activeAccounts().find((a) => a.id === options.accountId) : undefined) ??
+      ruleAccount ??
       matchAccountForText(rawText, this.activeAccounts(), this._settings().defaultCaptureAccountId);
-    const matchedCategory = matchCategoryForText(
-      `${parsed.merchant} ${rawText}`,
-      parsed.type,
-      this.activeCategories()
-    );
+
+    const ruleCategory =
+      matchedRule?.categoryId && parsed.type !== 'transfer'
+        ? this.activeCategories().find(
+            (c) => c.id === matchedRule.categoryId && c.type === parsed.type
+          )
+        : undefined;
+    const matchedCategory =
+      ruleCategory ??
+      matchCategoryForText(
+        `${cleanedMerchant} ${parsed.merchant} ${rawText}`,
+        parsed.type,
+        this.activeCategories()
+      );
     const categoryId =
       options?.categoryId !== undefined ? options.categoryId : (matchedCategory?.id ?? null);
     if (!account) return { status: 'ignored' };
 
-    const finalNote = options?.note?.trim() || parsed.note;
+    const defaultFormattedNote =
+      matchedRule?.cleanName ||
+      (cleanedMerchant ? `${cleanedMerchant} (Auto-captured)` : parsed.note);
+    const finalNote = options?.note?.trim() || defaultFormattedNote;
 
     if (
       options?.resolution === 'approved' ||
-      (this._settings().autoPostCaptured && parsed.confidence === 'high')
+      (options?.resolution !== 'pending' &&
+        this._settings().autoPostCaptured &&
+        parsed.confidence === 'high')
     ) {
       const transaction = await this.saveTransaction({
         type: parsed.type,
@@ -788,6 +835,9 @@ export class FinanceStore {
         note: finalNote,
         occurredAt: occurredAtIso
       });
+      if (matchedRule) {
+        await this.recordRuleMatchAndAutoSplit(transaction, matchedRule);
+      }
       return { status: 'saved', transaction };
     }
 
@@ -800,7 +850,7 @@ export class FinanceStore {
       accountId: account.id,
       toAccountId: null,
       categoryId,
-      merchant: parsed.merchant || 'Auto-captured',
+      merchant: cleanedMerchant || 'Auto-captured',
       note: finalNote,
       occurredAt: occurredAtIso,
       dedupeHash: parsed.dedupeHash,
@@ -826,6 +876,13 @@ export class FinanceStore {
       note: draft.note,
       occurredAt: draft.occurredAt
     });
+    const matchedRule = matchMerchantRule(
+      `${draft.rawText} ${draft.merchant} ${draft.note}`,
+      this.activeMerchantRules()
+    );
+    if (matchedRule) {
+      await this.recordRuleMatchAndAutoSplit(tx, matchedRule);
+    }
     await this.dismissDraft(draftId);
     return tx;
   }
@@ -1012,7 +1069,8 @@ export class FinanceStore {
       recurringRules: this._recurringRules(),
       splitMembers: this._splitMembers(),
       splitGroups: this._splitGroups(),
-      splitExpenses: this._splitExpenses()
+      splitExpenses: this._splitExpenses(),
+      merchantRules: this._merchantRules()
     };
   }
 
@@ -1044,6 +1102,7 @@ export class FinanceStore {
       splitMembers: restoredMembers,
       splitGroups: payload.splitGroups ?? [],
       splitExpenses: payload.splitExpenses ?? [],
+      merchantRules: payload.merchantRules ?? [],
       settings
     });
     this._accounts.set(payload.accounts ?? []);
@@ -1055,8 +1114,130 @@ export class FinanceStore {
     this._splitMembers.set(restoredMembers);
     this._splitGroups.set(payload.splitGroups ?? []);
     this._splitExpenses.set(payload.splitExpenses ?? []);
+    this._merchantRules.set(payload.merchantRules ?? []);
     this._settings.set(settings);
     this.theme.applyMode(settings.themeMode, settings.accentColor);
+  }
+
+  async saveMerchantRule(input: {
+    id?: string;
+    matchPattern: string;
+    cleanName: string;
+    categoryId: string | null;
+    accountId: string | null;
+    autoSplitGroupId?: string | null;
+    autoSplitMemberIds?: string[];
+    isActive?: boolean;
+    hitCount?: number;
+  }): Promise<MerchantRule> {
+    const existing = input.id ? this._merchantRules().find((r) => r.id === input.id) : undefined;
+    const record: MerchantRule = {
+      id: input.id ?? createUuid(),
+      matchPattern: input.matchPattern.trim().toLowerCase(),
+      cleanName: input.cleanName.trim(),
+      categoryId: input.categoryId,
+      accountId: input.accountId,
+      autoSplitGroupId: input.autoSplitGroupId ?? null,
+      autoSplitMemberIds:
+        input.autoSplitMemberIds && input.autoSplitMemberIds.length > 0
+          ? Array.from(new Set(input.autoSplitMemberIds))
+          : undefined,
+      hitCount: input.hitCount ?? existing?.hitCount ?? 0,
+      isActive: input.isActive ?? existing?.isActive ?? true,
+      updatedAt: new Date().toISOString(),
+      deletedAt: null
+    };
+    await this.storage.putOne('merchant_rules', record);
+    this._merchantRules.update((list) => upsertItem(list, record));
+    return record;
+  }
+
+  async deleteMerchantRule(id: string): Promise<void> {
+    const existing = this._merchantRules().find((r) => r.id === id);
+    if (!existing || existing.deletedAt) return;
+    const deleted: MerchantRule = {
+      ...existing,
+      deletedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    await this.storage.putOne('merchant_rules', deleted);
+    this._merchantRules.update((list) => upsertItem(list, deleted));
+  }
+
+  async learnMerchantRuleFromCorrection(input: {
+    rawSource: string;
+    cleanName: string;
+    categoryId: string | null;
+    accountId: string | null;
+  }): Promise<MerchantRule | null> {
+    const pattern = extractLearnPattern(input.rawSource);
+    const cleanPayee = input.cleanName.replace(/\s*\(Auto-captured\)\s*/gi, '').trim();
+    if (!pattern || pattern.length < 3 || !cleanPayee) {
+      return null;
+    }
+
+    const existing = this.activeMerchantRules().find(
+      (r) => r.matchPattern.toLowerCase() === pattern
+    );
+
+    return this.saveMerchantRule({
+      id: existing?.id,
+      matchPattern: pattern,
+      cleanName: cleanPayee,
+      categoryId: input.categoryId ?? existing?.categoryId ?? null,
+      accountId: input.accountId ?? existing?.accountId ?? null,
+      autoSplitGroupId: existing?.autoSplitGroupId ?? null,
+      autoSplitMemberIds: existing?.autoSplitMemberIds,
+      isActive: true,
+      hitCount: (existing?.hitCount ?? 0) + 1
+    });
+  }
+
+  async recordRuleMatchAndAutoSplit(
+    tx: Transaction,
+    rule: MerchantRule
+  ): Promise<SplitExpense | null> {
+    await this.saveMerchantRule({
+      id: rule.id,
+      matchPattern: rule.matchPattern,
+      cleanName: rule.cleanName,
+      categoryId: rule.categoryId,
+      accountId: rule.accountId,
+      autoSplitGroupId: rule.autoSplitGroupId,
+      autoSplitMemberIds: rule.autoSplitMemberIds,
+      isActive: rule.isActive,
+      hitCount: rule.hitCount + 1
+    });
+
+    if (tx.type !== 'expense' || tx.amountMinor <= 0) return null;
+    if (this.activeSplitExpenses().some((e) => e.linkedTransactionId === tx.id)) {
+      return null;
+    }
+
+    const selfId = this.selfSplitMemberId();
+    const targetGroup = rule.autoSplitGroupId
+      ? this.activeSplitGroups().find((g) => g.id === rule.autoSplitGroupId)
+      : undefined;
+
+    const participantIds = targetGroup
+      ? Array.from(new Set([selfId, ...targetGroup.memberIds]))
+      : rule.autoSplitMemberIds && rule.autoSplitMemberIds.length > 0
+        ? Array.from(new Set([selfId, ...rule.autoSplitMemberIds]))
+        : [];
+
+    if (participantIds.length < 2) return null;
+
+    return this.saveSplitExpense({
+      groupId: targetGroup?.id ?? null,
+      title: rule.cleanName || tx.note || 'Auto Split',
+      totalMinor: tx.amountMinor,
+      splitMode: 'equal',
+      payers: [{ memberId: selfId, paidMinor: tx.amountMinor }],
+      shares: allocateEqualMinor(tx.amountMinor, participantIds),
+      occurredAt: tx.occurredAt,
+      note: `Auto-split via rule "${rule.matchPattern}"`,
+      linkedTransactionId: tx.id
+    });
   }
 
   getGroupExpenses(groupId: string): SplitExpense[] {

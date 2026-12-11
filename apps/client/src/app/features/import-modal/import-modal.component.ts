@@ -99,7 +99,13 @@ import { ImportService, LoadedStatementWorkbook, ParsedCsvRow } from '../../core
           <div class="mm-card preview-card">
             <div class="preview-head">
               <strong>Preview ({{ rows().length }} rows • {{ selectedCount() }} selected)</strong>
-              <span class="mm-muted">Duplicates unchecked automatically</span>
+              <label class="learn-check">
+                <ion-checkbox
+                  [checked]="learnFromEdits()"
+                  (ionChange)="learnFromEdits.set($event.detail.checked)"
+                ></ion-checkbox>
+                <span>Remember edited payees &amp; categories</span>
+              </label>
             </div>
 
             <div class="preview-list">
@@ -108,11 +114,19 @@ import { ImportService, LoadedStatementWorkbook, ParsedCsvRow } from '../../core
                   <ion-checkbox [checked]="row.include" (ionChange)="toggleRow($index, $event.detail.checked)"></ion-checkbox>
                   <div class="row-main">
                     <div class="row-title">
-                      <strong>{{ row.note }}</strong>
+                      <input
+                        type="text"
+                        class="mini-note-input"
+                        [ngModel]="row.note"
+                        (ngModelChange)="updateRowNote($index, $event)"
+                      />
                       @if (row.isDuplicate) {
                         <span class="dup-badge">Duplicate</span>
                       }
                     </div>
+                    @if (row.rawNote && row.rawNote !== row.note) {
+                      <div class="raw-note-hint">Raw: {{ row.rawNote }}</div>
+                    }
                     <div class="row-controls">
                       <span class="mm-muted">{{ row.occurredAt | date:'mediumDate' }}</span>
                       <select class="mini-select" [ngModel]="row.accountId" (ngModelChange)="updateRowAccount($index, $event)">
@@ -253,6 +267,31 @@ import { ImportService, LoadedStatementWorkbook, ParsedCsvRow } from '../../core
       color: var(--mm-text);
       font-size: 12px;
     }
+    .mini-note-input {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--mm-border);
+      background: var(--mm-bg);
+      color: var(--mm-text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .raw-note-hint {
+      font-size: 11px;
+      color: var(--mm-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .learn-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--mm-text-muted);
+    }
   `]
 })
 export class ImportModalComponent {
@@ -265,6 +304,8 @@ export class ImportModalComponent {
   readonly selectedSheet = signal<string>('');
   readonly overrideAccountId = signal<string>('');
   readonly rows = signal<ParsedCsvRow[]>([]);
+  readonly learnFromEdits = signal<boolean>(true);
+  private readonly initialSnapshots = signal<Array<{ note: string; accountId: string; categoryId: string | null }>>([]);
   readonly selectedCount = computed(() => this.rows().filter((r) => r.include).length);
 
   async onFileSelected(event: Event): Promise<void> {
@@ -278,6 +319,9 @@ export class ImportModalComponent {
       this.selectedSheet.set(firstSheet);
       const parsed = wb.parseSheet(firstSheet || undefined, this.overrideAccountId() || undefined);
       this.rows.set(parsed);
+      this.initialSnapshots.set(
+        parsed.map((r) => ({ note: r.note, accountId: r.accountId, categoryId: r.categoryId }))
+      );
       if (parsed.length === 0) {
         const toast = await this.toastCtrl.create({
           message: 'No transaction rows detected in that sheet. Try another sheet or check date/amount columns.',
@@ -301,7 +345,11 @@ export class ImportModalComponent {
     this.overrideAccountId.set(accountId);
     const wb = this.workbook();
     if (!wb) return;
-    this.rows.set(wb.parseSheet(sheetName || undefined, accountId || undefined));
+    const parsed = wb.parseSheet(sheetName || undefined, accountId || undefined);
+    this.rows.set(parsed);
+    this.initialSnapshots.set(
+      parsed.map((r) => ({ note: r.note, accountId: r.accountId, categoryId: r.categoryId }))
+    );
   }
 
   getCatsForType(type: string) {
@@ -316,12 +364,39 @@ export class ImportModalComponent {
     this.rows.update((list) => list.map((r, i) => (i === index ? { ...r, accountId } : r)));
   }
 
+  updateRowNote(index: number, note: string): void {
+    this.rows.update((list) => list.map((r, i) => (i === index ? { ...r, note } : r)));
+  }
+
   updateRowCategory(index: number, categoryId: string): void {
     this.rows.update((list) => list.map((r, i) => (i === index ? { ...r, categoryId: categoryId || null } : r)));
   }
 
   async commit(): Promise<void> {
-    const res = await this.importService.commitRows(this.rows());
+    const currentRows = this.rows();
+    const res = await this.importService.commitRows(currentRows);
+
+    if (this.learnFromEdits()) {
+      const initial = this.initialSnapshots();
+      for (let i = 0; i < currentRows.length; i++) {
+        const row = currentRows[i]!;
+        const orig = initial[i];
+        if (!row.include || !orig || row.type === 'transfer') continue;
+        const edited =
+          row.note.trim() !== orig.note ||
+          row.accountId !== orig.accountId ||
+          row.categoryId !== orig.categoryId;
+        if (edited) {
+          await this.store.learnMerchantRuleFromCorrection({
+            rawSource: row.rawNote || orig.note,
+            cleanName: row.note.trim() || orig.note,
+            categoryId: row.categoryId,
+            accountId: row.accountId
+          });
+        }
+      }
+    }
+
     const toast = await this.toastCtrl.create({
       message: `Imported ${res.imported} records (${res.skippedDuplicates} duplicates skipped).`,
       duration: 2800

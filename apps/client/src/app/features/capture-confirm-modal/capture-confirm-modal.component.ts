@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, Input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CapturedDraft, TransactionType } from '@fynvo/shared';
+import { CapturedDraft, matchMerchantRule, TransactionType } from '@fynvo/shared';
 import {
   IonButton,
   IonButtons,
+  IonCheckbox,
   IonHeader,
   IonIcon,
   IonSegment,
@@ -28,7 +29,8 @@ import { FinanceStore } from '../../core/finance.store';
     IonIcon,
     IonTitle,
     IonSegment,
-    IonSegmentButton
+    IonSegmentButton,
+    IonCheckbox
   ],
   template: `
     <div class="confirm-shell">
@@ -101,6 +103,14 @@ import { FinanceStore } from '../../core/finance.store';
             </select>
           </label>
         </div>
+
+        <label class="remember-row">
+          <ion-checkbox
+            [checked]="rememberRule()"
+            (ionChange)="rememberRule.set($event.detail.checked)"
+          ></ion-checkbox>
+          <span>Remember payee &amp; category rule for future alerts</span>
+        </label>
 
         <div class="action-row">
           <ion-button fill="outline" color="danger" (click)="dismiss()">
@@ -221,6 +231,14 @@ import { FinanceStore } from '../../core/finance.store';
       font-size: 11px;
       text-align: center;
     }
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mm-text-muted);
+    }
   `]
 })
 export class CaptureConfirmModalComponent implements OnInit {
@@ -233,6 +251,7 @@ export class CaptureConfirmModalComponent implements OnInit {
   readonly note = signal('');
   readonly accountId = signal('');
   readonly categoryId = signal('');
+  readonly rememberRule = signal(true);
 
   readonly availableCategories = computed(() =>
     this.txType() === 'income' ? this.store.incomeCategories() : this.store.expenseCategories()
@@ -291,15 +310,39 @@ export class CaptureConfirmModalComponent implements OnInit {
   }
 
   async save(): Promise<void> {
+    const cleanNote = this.note().trim() || this.draft.note || this.draft.merchant;
+    const catId = this.categoryId() || null;
+    const accId = this.accountId();
     const saved = await this.store.saveTransaction({
       type: this.txType(),
       amountMinor: this.draft.amountMinor,
-      accountId: this.accountId(),
+      accountId: accId,
       toAccountId: null,
-      categoryId: this.categoryId() || null,
-      note: this.note().trim() || this.draft.note || this.draft.merchant,
+      categoryId: catId,
+      note: cleanNote,
       occurredAt: this.draft.occurredAt
     });
+
+    const haystack = `${this.draft.rawText} ${this.draft.merchant} ${this.draft.note}`;
+    const existingRule = matchMerchantRule(haystack, this.store.activeMerchantRules());
+    const userEdited =
+      cleanNote !== this.draft.note ||
+      catId !== (this.draft.categoryId ?? null) ||
+      accId !== this.draft.accountId;
+
+    let activeRule = existingRule;
+    if (this.rememberRule() && userEdited) {
+      activeRule = await this.store.learnMerchantRuleFromCorrection({
+        rawSource: this.draft.rawText || this.draft.merchant || this.draft.note,
+        cleanName: cleanNote,
+        categoryId: catId,
+        accountId: accId
+      });
+    }
+    if (activeRule) {
+      await this.store.recordRuleMatchAndAutoSplit(saved, activeRule);
+    }
+
     await this.store.dismissDraft(this.draft.id);
     await this.modalCtrl.dismiss(saved, 'saved');
   }

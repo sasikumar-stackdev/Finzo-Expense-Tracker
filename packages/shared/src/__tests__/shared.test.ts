@@ -20,7 +20,12 @@ import {
   computePairwiseBalancesForSelf,
   computeSimplifiedDebts
 } from '../utils/split.js';
-import { Category, SplitExpense } from '../models/entities.js';
+import {
+  cleanMerchantName,
+  extractLearnPattern,
+  matchMerchantRule
+} from '../utils/merchant-rules.js';
+import { Category, MerchantRule, SplitExpense } from '../models/entities.js';
 
 describe('calculator', () => {
   it('evaluates basic arithmetic with operator precedence', () => {
@@ -234,5 +239,60 @@ describe('split math & debt simplification', () => {
     const samNet = pairwise.find((p) => p.memberId === 'sam')?.netMinor ?? 0;
     assert.equal(alexNet, 5000);
     assert.equal(samNet, 10000);
+  });
+});
+
+describe('merchant clean name formatter & rule matching', () => {
+  it('cleans messy UPI and bank statement strings into readable merchant names', () => {
+    assert.equal(cleanMerchantName('UPI/43412/PAYTMQR28X/RAJU TEA'), 'Raju Tea');
+    assert.equal(cleanMerchantName('UPI/DR/434512908/ZOMATO MEDIA PVT/HDFC/paytmqr'), 'Zomato');
+    assert.equal(cleanMerchantName('AVENUE SUPERMARTS LTD MUMBAI'), 'DMart');
+    assert.equal(cleanMerchantName('raju.tea@okaxis'), 'Raju Tea');
+    assert.equal(cleanMerchantName('UBER INDIA PVT LTD (Auto-captured)'), 'Uber');
+  });
+
+  it('extracts durable learning patterns and matches most specific active rule', () => {
+    assert.equal(extractLearnPattern('UPI/43412/PAYTMQR28X/RAJU TEA'), 'raju tea');
+    const hdfcSms = [
+      'Sent Rs.25.00',
+      'From HDFC Bank A/C *6026',
+      'To FATTOUSH RESTAURANT AND G',
+      'On 11/12/26',
+      'Ref 981900089904',
+      'Not You?',
+      'Call 18002586161/SMS BLOCK UPI to 7308080808'
+    ].join('\n');
+    const parsedHdfc = parseTransactionText(hdfcSms);
+    assert.equal(parsedHdfc?.merchant, 'FATTOUSH RESTAURANT AND G');
+    assert.equal(cleanMerchantName(parsedHdfc!.merchant), 'Fattoush Restaurant And G');
+    assert.equal(extractLearnPattern(hdfcSms), 'fattoush restaurant and g');
+    const rules: MerchantRule[] = [
+      {
+        id: 'r1',
+        matchPattern: 'raju',
+        cleanName: 'Raju General',
+        categoryId: 'cat-other',
+        accountId: null,
+        hitCount: 1,
+        isActive: true,
+        updatedAt: '2026-12-10T00:00:00Z',
+        deletedAt: null
+      },
+      {
+        id: 'r2',
+        matchPattern: 'raju tea',
+        cleanName: 'Raju Chai',
+        categoryId: 'cat-food',
+        accountId: 'acc-hdfc',
+        hitCount: 2,
+        isActive: true,
+        updatedAt: '2026-12-10T00:00:00Z',
+        deletedAt: null
+      }
+    ];
+
+    const matched = matchMerchantRule('UPI/43412/PAYTMQR28X/RAJU TEA', rules);
+    assert.equal(matched?.id, 'r2');
+    assert.equal(matched?.cleanName, 'Raju Chai');
   });
 });

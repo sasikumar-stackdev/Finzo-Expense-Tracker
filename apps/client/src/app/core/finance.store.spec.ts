@@ -110,7 +110,8 @@ describe('FinanceStore & Automation', () => {
     expect(rows.length).toBe(2);
     expect(rows[0]!.type).toBe('expense');
     expect(rows[0]!.amountMinor).toBe(42050);
-    expect(rows[0]!.note).toContain('SWIGGY');
+    expect(rows[0]!.note).toBe('Swiggy');
+    expect(rows[0]!.rawNote).toContain('SWIGGY');
     expect(rows[1]!.type).toBe('income');
     expect(rows[1]!.amountMinor).toBe(7500000);
     expect(rows[1]!.occurredAt.startsWith('2026-11-')).toBeTrue();
@@ -266,5 +267,60 @@ describe('FinanceStore & Automation', () => {
     expect(settlement.linkedTransactionId).toBeTruthy();
     expect(store.splitBalancesByMember().get(alex.id) ?? 0).toBe(0);
     expect(store.getGroupSelfNetMinor(group.id)).toBe(10000);
+  });
+
+  it('auto-learns merchant rules, cleans messy CSV narrations, and applies custom auto-split rules', async () => {
+    const foodCat =
+      store.expenseCategories().find((c) => c.name.toLowerCase() === 'food') ??
+      store.expenseCategories()[0]!;
+    const targetAcc = store.activeAccounts()[1] ?? store.activeAccounts()[0]!;
+    const roommate = await store.saveSplitMember({ name: 'Roommate Sam' });
+
+    // Without a custom rule, CSV clean formatter turns messy narration into clean payee name
+    const rawCsv = `"DATE","TYPE","AMOUNT","CATEGORY","ACCOUNT","NOTES"\n"2026-12-10","Expense","80.00","","","UPI/43412/PAYTMQR28X/RAJU TEA"`;
+    const firstRows = importService.parseCsvText(rawCsv);
+    expect(firstRows[0]!.note).toBe('Raju Tea');
+
+    // Simulate user correcting payee to "Raju Chai", picking Food & HDFC account
+    const learned = await store.learnMerchantRuleFromCorrection({
+      rawSource: 'UPI/43412/PAYTMQR28X/RAJU TEA',
+      cleanName: 'Raju Chai',
+      categoryId: foodCat.id,
+      accountId: targetAcc.id
+    });
+    expect(learned).toBeTruthy();
+    expect(learned!.matchPattern).toBe('raju tea');
+    expect(learned!.cleanName).toBe('Raju Chai');
+
+    // Subsequent CSV import automatically uses the learned rule
+    const secondRows = importService.parseCsvText(rawCsv);
+    expect(secondRows[0]!.note).toBe('Raju Chai');
+    expect(secondRows[0]!.categoryId).toBe(foodCat.id);
+    expect(secondRows[0]!.accountId).toBe(targetAcc.id);
+
+    // Custom rule with auto-split creates a linked 50/50 SplitExpense automatically on alert capture
+    await store.saveMerchantRule({
+      matchPattern: 'rooftop cafe',
+      cleanName: 'Rooftop Cafe',
+      categoryId: foodCat.id,
+      accountId: targetAcc.id,
+      autoSplitMemberIds: [roommate.id]
+    });
+
+    const prevAutoPost = store.settings().autoPostCaptured;
+    await store.updateSettings({ autoPostCaptured: true });
+    try {
+      const balanceBefore = store.splitBalancesByMember().get(roommate.id) ?? 0;
+      const captureRes = await store.ingestCapturedTextDetailed(
+        'Paid ₹600.00 to Rooftop Cafe via GPay',
+        'notification'
+      );
+      expect(captureRes.status).toBe('saved');
+      expect(captureRes.transaction?.note).toBe('Rooftop Cafe');
+      expect(captureRes.transaction?.categoryId).toBe(foodCat.id);
+      expect((store.splitBalancesByMember().get(roommate.id) ?? 0) - balanceBefore).toBe(30000);
+    } finally {
+      await store.updateSettings({ autoPostCaptured: prevAutoPost });
+    }
   });
 });

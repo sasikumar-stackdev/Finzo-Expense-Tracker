@@ -26,6 +26,7 @@ import {
   PermissionDisclosureModalComponent
 } from '../../shared/permission-disclosure-modal.component';
 import { ImportModalComponent } from '../import-modal/import-modal.component';
+import { MerchantRulesModalComponent } from './merchant-rules-modal.component';
 import { RecurringModalComponent } from '../recurring/recurring-modal.component';
 
 @Component({
@@ -207,6 +208,11 @@ import { RecurringModalComponent } from '../recurring/recurring-modal.component'
             <ion-button fill="outline" (click)="openRecurringRules()">
               <ion-icon slot="start" name="repeat-outline"></ion-icon>
               Manage Recurring Rules ({{ store.activeRecurringRules().length }})
+            </ion-button>
+
+            <ion-button fill="outline" (click)="openMerchantRules()">
+              <ion-icon slot="start" name="sparkles-outline"></ion-icon>
+              Payee &amp; Auto-Split Rules ({{ store.activeMerchantRules().length }})
             </ion-button>
 
             @if (autoCapture.isAndroid) {
@@ -638,6 +644,11 @@ export class SettingsPage {
 
   async openRecurringRules(): Promise<void> {
     const modal = await this.modalCtrl.create({ component: RecurringModalComponent });
+    await modal.present();
+  }
+
+  async openMerchantRules(): Promise<void> {
+    const modal = await this.modalCtrl.create({ component: MerchantRulesModalComponent });
     await modal.present();
   }
 

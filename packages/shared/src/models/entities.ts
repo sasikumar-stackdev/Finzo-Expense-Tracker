@@ -173,6 +173,17 @@ export interface SplitExpense extends SyncableEntity {
   linkedTransactionId?: string | null;
 }
 
+export interface MerchantRule extends SyncableEntity {
+  matchPattern: string;
+  cleanName: string;
+  categoryId: string | null;
+  accountId: string | null;
+  autoSplitGroupId?: string | null;
+  autoSplitMemberIds?: string[];
+  hitCount: number;
+  isActive: boolean;
+}
+
 export interface BackupPayload {
   version: number;
   exportedAt: string;
@@ -185,6 +196,7 @@ export interface BackupPayload {
   splitMembers?: SplitMember[];
   splitGroups?: SplitGroup[];
   splitExpenses?: SplitExpense[];
+  merchantRules?: MerchantRule[];
 }
 
 export interface SyncChangeSet {
