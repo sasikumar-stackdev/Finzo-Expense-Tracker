@@ -65,8 +65,8 @@ export function normalizeLineItems(items?: readonly TransactionLineItem[]): Tran
   const clean: TransactionLineItem[] = [];
   for (const item of items) {
     const title = item.title.trim();
-    const amountMinor = Math.max(0, Math.round(item.amountMinor));
-    if (!title || amountMinor <= 0) continue;
+    const amountMinor = Number.isFinite(item.amountMinor) ? Math.round(item.amountMinor) : 0;
+    if (!title || amountMinor === 0) continue;
     const qty =
       typeof item.quantity === 'number' && Number.isFinite(item.quantity) && item.quantity > 0
         ? Math.round(item.quantity * 100) / 100
@@ -89,9 +89,23 @@ export function computeLineItemsTotalMinor(
   if (!items || items.length === 0) return 0;
   let sum = 0;
   for (const item of items) {
-    if (Number.isFinite(item.amountMinor) && item.amountMinor > 0) {
+    if (Number.isFinite(item.amountMinor) && item.amountMinor !== 0) {
       sum += Math.round(item.amountMinor);
     }
   }
   return sum;
+}
+
+/**
+ * Keeps an existing/captured overall payment intact by defaulting Auto-sum OFF
+ * whenever an amount already exists without matching itemized entries.
+ */
+export function shouldAutoSyncLineItems(
+  overallAmountMinor: number,
+  items?: readonly Pick<TransactionLineItem, 'amountMinor'>[]
+): boolean {
+  if (items && items.length > 0) {
+    return computeLineItemsTotalMinor(items) === Math.round(overallAmountMinor);
+  }
+  return overallAmountMinor <= 0;
 }

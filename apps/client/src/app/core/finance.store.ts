@@ -11,7 +11,10 @@ import {
   CategoryType,
   computeDedupeHash,
   computeLineItemsTotalMinor,
+  computePairwiseBalancesForSelf,
+  computeSimplifiedDebts,
   DateRange,
+  DebtTransfer,
   formatMinorAmount,
   formatPeriodLabel,
   getMonthKey,
@@ -24,6 +27,13 @@ import {
   RecurringFrequency,
   RecurringRule,
   shiftPeriodAnchor,
+  SplitExpense,
+  SplitGroup,
+  SplitItemAssignment,
+  SplitMember,
+  SplitMode,
+  SplitPayer,
+  SplitShare,
   SyncChangeSet,
   Transaction,
   TransactionLineItem,
@@ -66,6 +76,9 @@ export class FinanceStore {
   private readonly _budgets = signal<Budget[]>([]);
   private readonly _recurringRules = signal<RecurringRule[]>([]);
   private readonly _capturedDrafts = signal<CapturedDraft[]>([]);
+  private readonly _splitMembers = signal<SplitMember[]>([]);
+  private readonly _splitGroups = signal<SplitGroup[]>([]);
+  private readonly _splitExpenses = signal<SplitExpense[]>([]);
   private readonly _settings = signal<AppSettings>(createDefaultSettings());
 
   readonly periodGranularity = signal<PeriodGranularity>('monthly');
@@ -106,6 +119,66 @@ export class FinanceStore {
   );
 
   readonly activeBudgets = computed(() => this._budgets().filter((b) => !b.deletedAt));
+
+  readonly activeSplitMembers = computed(() =>
+    this._splitMembers()
+      .filter((m) => !m.deletedAt)
+      .sort((a, b) => {
+        if (Boolean(a.isSelf) !== Boolean(b.isSelf)) return a.isSelf ? -1 : 1;
+        return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
+      })
+  );
+
+  readonly selfSplitMember = computed(
+    () => this.activeSplitMembers().find((m) => m.isSelf) ?? null
+  );
+
+  readonly selfSplitMemberId = computed(() => this.selfSplitMember()?.id ?? 'member-self');
+
+  readonly otherSplitMembers = computed(() =>
+    this.activeSplitMembers().filter((m) => m.id !== this.selfSplitMemberId())
+  );
+
+  readonly activeSplitGroups = computed(() =>
+    this._splitGroups()
+      .filter((g) => !g.deletedAt)
+      .sort((a, b) => a.name.localeCompare(b.name))
+  );
+
+  readonly activeSplitExpenses = computed(() =>
+    this._splitExpenses()
+      .filter((e) => !e.deletedAt)
+      .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime())
+  );
+
+  readonly splitBalancesByMember = computed(() => {
+    const map = new Map<string, number>();
+    for (const pair of computePairwiseBalancesForSelf(
+      this.activeSplitExpenses(),
+      this.selfSplitMemberId()
+    )) {
+      map.set(pair.memberId, pair.netMinor);
+    }
+    return map;
+  });
+
+  readonly splitOwedToYouMinor = computed(() => {
+    let total = 0;
+    for (const net of this.splitBalancesByMember().values()) {
+      if (net > 0) total += net;
+    }
+    return total;
+  });
+
+  readonly splitYouOweMinor = computed(() => {
+    let total = 0;
+    for (const net of this.splitBalancesByMember().values()) {
+      if (net < 0) total += Math.abs(net);
+    }
+    return total;
+  });
+
+  readonly splitNetMinor = computed(() => this.splitOwedToYouMinor() - this.splitYouOweMinor());
 
   readonly activeRecurringRules = computed(() =>
     this._recurringRules()
@@ -271,20 +344,34 @@ export class FinanceStore {
   async init(): Promise<void> {
     if (this._initialized()) return;
 
-    const [accounts, categories, transactions, budgets, recurringRules, capturedDrafts, savedSettings] =
-      await Promise.all([
-        this.storage.getAll<Account>('accounts'),
-        this.storage.getAll<Category>('categories'),
-        this.storage.getAll<Transaction>('transactions'),
-        this.storage.getAll<Budget>('budgets'),
-        this.storage.getAll<RecurringRule>('recurring_rules'),
-        this.storage.getAll<CapturedDraft>('captured_drafts'),
-        this.storage.getSettings()
-      ]);
+    const [
+      accounts,
+      categories,
+      transactions,
+      budgets,
+      recurringRules,
+      capturedDrafts,
+      splitMembers,
+      splitGroups,
+      splitExpenses,
+      savedSettings
+    ] = await Promise.all([
+      this.storage.getAll<Account>('accounts'),
+      this.storage.getAll<Category>('categories'),
+      this.storage.getAll<Transaction>('transactions'),
+      this.storage.getAll<Budget>('budgets'),
+      this.storage.getAll<RecurringRule>('recurring_rules'),
+      this.storage.getAll<CapturedDraft>('captured_drafts'),
+      this.storage.getAll<SplitMember>('split_members'),
+      this.storage.getAll<SplitGroup>('split_groups'),
+      this.storage.getAll<SplitExpense>('split_expenses'),
+      this.storage.getSettings()
+    ]);
 
     const nowIso = new Date().toISOString();
     let finalAccounts = accounts;
     let finalCategories = categories;
+    let finalSplitMembers = splitMembers;
 
     if (accounts.length === 0) {
       finalAccounts = createSeedAccounts(nowIso);
@@ -294,6 +381,19 @@ export class FinanceStore {
     if (categories.length === 0) {
       finalCategories = createSeedCategories(nowIso);
       await this.storage.putMany('categories', finalCategories);
+    }
+
+    if (!finalSplitMembers.some((m) => !m.deletedAt && m.isSelf)) {
+      const selfMember: SplitMember = {
+        id: 'member-self',
+        name: 'You',
+        isSelf: true,
+        sortOrder: 0,
+        updatedAt: nowIso,
+        deletedAt: null
+      };
+      finalSplitMembers = [...finalSplitMembers, selfMember];
+      await this.storage.putOne('split_members', selfMember);
     }
 
     const finalSettings = { ...createDefaultSettings(), ...savedSettings };
@@ -307,6 +407,9 @@ export class FinanceStore {
     this._budgets.set(budgets);
     this._recurringRules.set(recurringRules);
     this._capturedDrafts.set(capturedDrafts);
+    this._splitMembers.set(finalSplitMembers);
+    this._splitGroups.set(splitGroups);
+    this._splitExpenses.set(splitExpenses);
     this._settings.set(finalSettings);
     this.theme.applyMode(finalSettings.themeMode, finalSettings.accentColor);
     this._initialized.set(true);
@@ -906,12 +1009,31 @@ export class FinanceStore {
       categories: this._categories(),
       transactions: this._transactions(),
       budgets: this._budgets(),
-      recurringRules: this._recurringRules()
+      recurringRules: this._recurringRules(),
+      splitMembers: this._splitMembers(),
+      splitGroups: this._splitGroups(),
+      splitExpenses: this._splitExpenses()
     };
   }
 
   async restoreBackupPayload(payload: BackupPayload): Promise<void> {
+    const nowIso = new Date().toISOString();
     const settings: AppSettings = { ...createDefaultSettings(), ...payload.settings };
+    let restoredMembers = payload.splitMembers ?? [];
+    if (!restoredMembers.some((m) => !m.deletedAt && m.isSelf)) {
+      restoredMembers = [
+        {
+          id: 'member-self',
+          name: 'You',
+          isSelf: true,
+          sortOrder: 0,
+          updatedAt: nowIso,
+          deletedAt: null
+        },
+        ...restoredMembers
+      ];
+    }
+
     await this.storage.replaceAllData({
       accounts: payload.accounts ?? [],
       categories: payload.categories ?? [],
@@ -919,6 +1041,9 @@ export class FinanceStore {
       budgets: payload.budgets ?? [],
       recurringRules: payload.recurringRules ?? [],
       capturedDrafts: [],
+      splitMembers: restoredMembers,
+      splitGroups: payload.splitGroups ?? [],
+      splitExpenses: payload.splitExpenses ?? [],
       settings
     });
     this._accounts.set(payload.accounts ?? []);
@@ -927,8 +1052,238 @@ export class FinanceStore {
     this._budgets.set(payload.budgets ?? []);
     this._recurringRules.set(payload.recurringRules ?? []);
     this._capturedDrafts.set([]);
+    this._splitMembers.set(restoredMembers);
+    this._splitGroups.set(payload.splitGroups ?? []);
+    this._splitExpenses.set(payload.splitExpenses ?? []);
     this._settings.set(settings);
     this.theme.applyMode(settings.themeMode, settings.accentColor);
+  }
+
+  getGroupExpenses(groupId: string): SplitExpense[] {
+    return this.activeSplitExpenses().filter((e) => e.groupId === groupId);
+  }
+
+  getGroupSelfNetMinor(groupId: string): number {
+    const balances = computePairwiseBalancesForSelf(this.getGroupExpenses(groupId), this.selfSplitMemberId());
+    return balances.reduce((sum, pair) => sum + pair.netMinor, 0);
+  }
+
+  getGroupDebts(groupId: string): DebtTransfer[] {
+    const group = this.activeSplitGroups().find((g) => g.id === groupId);
+    const expenses = this.getGroupExpenses(groupId);
+    if (group?.simplifyDebts !== false) {
+      return computeSimplifiedDebts(expenses);
+    }
+
+    // Without group-wide simplification, preserve direct debtor -> creditor pairs per expense
+    // while netting opposite edges between the exact same two members.
+    const pairNets = new Map<string, number>();
+    for (const exp of expenses) {
+      for (const debt of computeSimplifiedDebts([exp])) {
+        const [a, b] =
+          debt.fromMemberId < debt.toMemberId
+            ? [debt.fromMemberId, debt.toMemberId]
+            : [debt.toMemberId, debt.fromMemberId];
+        const key = `${a}::${b}`;
+        const sign = debt.fromMemberId === a ? 1 : -1;
+        pairNets.set(key, (pairNets.get(key) ?? 0) + sign * debt.amountMinor);
+      }
+    }
+
+    const result: DebtTransfer[] = [];
+    for (const [key, net] of pairNets.entries()) {
+      if (net === 0) continue;
+      const [a, b] = key.split('::');
+      result.push({
+        fromMemberId: net > 0 ? a! : b!,
+        toMemberId: net > 0 ? b! : a!,
+        amountMinor: Math.abs(net)
+      });
+    }
+    return result.sort((a, b) => b.amountMinor - a.amountMinor);
+  }
+
+  async saveSplitMember(input: {
+    id?: string;
+    name: string;
+    phoneOrUpi?: string;
+  }): Promise<SplitMember> {
+    const existing = input.id ? this._splitMembers().find((m) => m.id === input.id) : undefined;
+    const record: SplitMember = {
+      id: input.id ?? createUuid(),
+      name: input.name.trim(),
+      phoneOrUpi: input.phoneOrUpi?.trim() || undefined,
+      isSelf: existing?.isSelf,
+      sortOrder: existing?.sortOrder ?? this._splitMembers().length,
+      updatedAt: new Date().toISOString(),
+      deletedAt: null
+    };
+    await this.storage.putOne('split_members', record);
+    this._splitMembers.update((list) => upsertItem(list, record));
+    return record;
+  }
+
+  async deleteSplitMember(id: string): Promise<void> {
+    const existing = this._splitMembers().find((m) => m.id === id);
+    if (!existing || existing.deletedAt || existing.isSelf) return;
+    const deleted: SplitMember = {
+      ...existing,
+      deletedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    await this.storage.putOne('split_members', deleted);
+    this._splitMembers.update((list) => upsertItem(list, deleted));
+  }
+
+  async saveSplitGroup(input: {
+    id?: string;
+    name: string;
+    icon?: string;
+    color?: string;
+    memberIds: string[];
+    simplifyDebts?: boolean;
+  }): Promise<SplitGroup> {
+    const existing = input.id ? this._splitGroups().find((g) => g.id === input.id) : undefined;
+    const selfId = this.selfSplitMemberId();
+    const dedupMembers = Array.from(new Set([selfId, ...input.memberIds]));
+    const record: SplitGroup = {
+      id: input.id ?? createUuid(),
+      name: input.name.trim(),
+      icon: input.icon ?? existing?.icon ?? 'people-outline',
+      color: input.color ?? existing?.color ?? '#3b82f6',
+      memberIds: dedupMembers,
+      simplifyDebts: input.simplifyDebts ?? existing?.simplifyDebts ?? true,
+      updatedAt: new Date().toISOString(),
+      deletedAt: null
+    };
+    await this.storage.putOne('split_groups', record);
+    this._splitGroups.update((list) => upsertItem(list, record));
+    return record;
+  }
+
+  async deleteSplitGroup(id: string): Promise<void> {
+    const existing = this._splitGroups().find((g) => g.id === id);
+    if (!existing || existing.deletedAt) return;
+    const deleted: SplitGroup = {
+      ...existing,
+      deletedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    await this.storage.putOne('split_groups', deleted);
+    this._splitGroups.update((list) => upsertItem(list, deleted));
+  }
+
+  async saveSplitExpense(input: {
+    id?: string;
+    groupId: string | null;
+    title: string;
+    totalMinor: number;
+    splitMode: SplitMode;
+    payers: SplitPayer[];
+    shares: SplitShare[];
+    itemAssignments?: SplitItemAssignment[];
+    isSettlement?: boolean;
+    occurredAt: string;
+    note?: string;
+    linkedTransactionId?: string | null;
+  }): Promise<SplitExpense> {
+    const record: SplitExpense = {
+      id: input.id ?? createUuid(),
+      groupId: input.groupId,
+      title: input.title.trim(),
+      totalMinor: Math.max(0, Math.round(input.totalMinor)),
+      splitMode: input.splitMode,
+      payers: input.payers.map((p) => ({
+        memberId: p.memberId,
+        paidMinor: Math.max(0, Math.round(p.paidMinor))
+      })),
+      shares: input.shares.map((s) => ({
+        memberId: s.memberId,
+        owedMinor: Math.max(0, Math.round(s.owedMinor)),
+        ...(s.weightOrPercent !== undefined ? { weightOrPercent: s.weightOrPercent } : {})
+      })),
+      ...(input.itemAssignments && input.itemAssignments.length > 0
+        ? { itemAssignments: input.itemAssignments }
+        : {}),
+      ...(input.isSettlement ? { isSettlement: true } : {}),
+      occurredAt: input.occurredAt,
+      note: (input.note ?? '').trim(),
+      linkedTransactionId: input.linkedTransactionId ?? null,
+      updatedAt: new Date().toISOString(),
+      deletedAt: null
+    };
+    await this.storage.putOne('split_expenses', record);
+    this._splitExpenses.update((list) => upsertItem(list, record));
+    return record;
+  }
+
+  async deleteSplitExpense(id: string): Promise<void> {
+    const existing = this._splitExpenses().find((e) => e.id === id);
+    if (!existing || existing.deletedAt) return;
+    const deleted: SplitExpense = {
+      ...existing,
+      deletedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    await this.storage.putOne('split_expenses', deleted);
+    this._splitExpenses.update((list) => upsertItem(list, deleted));
+  }
+
+  async settleUpMember(input: {
+    otherMemberId: string;
+    amountMinor: number;
+    direction: 'you_paid' | 'they_paid';
+    groupId?: string | null;
+    accountId?: string | null;
+    recordInLedger?: boolean;
+    note?: string;
+  }): Promise<SplitExpense> {
+    const selfId = this.selfSplitMemberId();
+    const otherMember = this.activeSplitMembers().find((m) => m.id === input.otherMemberId);
+    const amountMinor = Math.max(0, Math.round(input.amountMinor));
+    const occurredAt = new Date().toISOString();
+    const payerId = input.direction === 'you_paid' ? selfId : input.otherMemberId;
+    const receiverId = input.direction === 'you_paid' ? input.otherMemberId : selfId;
+
+    let linkedTransactionId: string | null = null;
+    if (input.recordInLedger && input.accountId && amountMinor > 0) {
+      const fallbackCat =
+        input.direction === 'you_paid'
+          ? this.expenseCategories()[0]?.id ?? null
+          : this.incomeCategories()[0]?.id ?? null;
+      const ledgerTx = await this.saveTransaction({
+        type: input.direction === 'you_paid' ? 'expense' : 'income',
+        amountMinor,
+        accountId: input.accountId,
+        toAccountId: null,
+        categoryId: fallbackCat,
+        note:
+          input.note?.trim() ||
+          (input.direction === 'you_paid'
+            ? `Settled up with ${otherMember?.name ?? 'Friend'}`
+            : `Settlement received from ${otherMember?.name ?? 'Friend'}`),
+        occurredAt
+      });
+      linkedTransactionId = ledgerTx.id;
+    }
+
+    const title =
+      input.direction === 'you_paid'
+        ? `You paid ${otherMember?.name ?? 'Friend'}`
+        : `${otherMember?.name ?? 'Friend'} paid you`;
+
+    return this.saveSplitExpense({
+      groupId: input.groupId ?? null,
+      title,
+      totalMinor: amountMinor,
+      splitMode: 'exact',
+      payers: [{ memberId: payerId, paidMinor: amountMinor }],
+      shares: [{ memberId: receiverId, owedMinor: amountMinor }],
+      isSettlement: true,
+      occurredAt,
+      note: input.note ?? 'Settlement',
+      linkedTransactionId
+    });
   }
 
   async applyServerChanges(changes: SyncChangeSet, serverTime: string): Promise<void> {

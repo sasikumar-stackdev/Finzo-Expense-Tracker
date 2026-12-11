@@ -1,5 +1,16 @@
 import { Injectable } from '@angular/core';
-import { Account, AppSettings, Budget, CapturedDraft, Category, RecurringRule, Transaction } from '@fynvo/shared';
+import {
+  Account,
+  AppSettings,
+  Budget,
+  CapturedDraft,
+  Category,
+  RecurringRule,
+  SplitExpense,
+  SplitGroup,
+  SplitMember,
+  Transaction
+} from '@fynvo/shared';
 
 export type StoreCollectionName =
   | 'accounts'
@@ -7,10 +18,13 @@ export type StoreCollectionName =
   | 'transactions'
   | 'budgets'
   | 'recurring_rules'
-  | 'captured_drafts';
+  | 'captured_drafts'
+  | 'split_members'
+  | 'split_groups'
+  | 'split_expenses';
 
 const DB_NAME = 'fynvo_offline_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const SETTINGS_STORE = 'settings';
 const SETTINGS_KEY = 'app_settings';
 
@@ -32,7 +46,10 @@ export class StorageService {
           'transactions',
           'budgets',
           'recurring_rules',
-          'captured_drafts'
+          'captured_drafts',
+          'split_members',
+          'split_groups',
+          'split_expenses'
         ];
         for (const name of collections) {
           if (!db.objectStoreNames.contains(name)) {
@@ -101,12 +118,26 @@ export class StorageService {
     budgets: Budget[];
     recurringRules?: RecurringRule[];
     capturedDrafts?: CapturedDraft[];
+    splitMembers?: SplitMember[];
+    splitGroups?: SplitGroup[];
+    splitExpenses?: SplitExpense[];
     settings: AppSettings;
   }): Promise<void> {
     const db = await this.getDb();
     return new Promise<void>((resolve, reject) => {
       const tx = db.transaction(
-        ['accounts', 'categories', 'transactions', 'budgets', 'recurring_rules', 'captured_drafts', SETTINGS_STORE],
+        [
+          'accounts',
+          'categories',
+          'transactions',
+          'budgets',
+          'recurring_rules',
+          'captured_drafts',
+          'split_members',
+          'split_groups',
+          'split_expenses',
+          SETTINGS_STORE
+        ],
         'readwrite'
       );
       const writeStore = (name: StoreCollectionName, items: unknown[]) => {
@@ -122,6 +153,9 @@ export class StorageService {
       writeStore('budgets', payload.budgets);
       writeStore('recurring_rules', payload.recurringRules ?? []);
       writeStore('captured_drafts', payload.capturedDrafts ?? []);
+      writeStore('split_members', payload.splitMembers ?? []);
+      writeStore('split_groups', payload.splitGroups ?? []);
+      writeStore('split_expenses', payload.splitExpenses ?? []);
       tx.objectStore(SETTINGS_STORE).put(payload.settings, SETTINGS_KEY);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);

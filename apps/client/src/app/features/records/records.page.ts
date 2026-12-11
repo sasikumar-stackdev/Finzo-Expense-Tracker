@@ -18,7 +18,14 @@ import {
   ModalController,
   ToastController
 } from '@ionic/angular/standalone';
-import { CapturedDraft, computeLineItemsTotalMinor, Transaction, TransactionLineItem, TransactionType } from '@fynvo/shared';
+import {
+  CapturedDraft,
+  computeLineItemsTotalMinor,
+  shouldAutoSyncLineItems,
+  Transaction,
+  TransactionLineItem,
+  TransactionType
+} from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { createUuid } from '../../core/seed';
 import { ClearConfirmDialogComponent } from '../../shared/clear-confirm-dialog.component';
@@ -776,7 +783,7 @@ export class RecordsPage {
   readonly showSearch = signal(false);
   readonly showFilters = signal(false);
   readonly selectedTx = signal<Transaction | null>(null);
-  readonly inspectorAutoSync = signal(true);
+  readonly inspectorAutoSync = signal(false);
   readonly activeSelectedTx = computed(() => {
     const sel = this.selectedTx();
     if (!sel) return null;
@@ -855,10 +862,15 @@ export class RecordsPage {
 
   selectOrEdit(tx: Transaction): void {
     if (typeof window !== 'undefined' && window.innerWidth >= 992) {
-      this.selectedTx.set(tx);
+      this.setInspectorSelection(tx);
       return;
     }
     void this.openEditModal(tx);
+  }
+
+  private setInspectorSelection(tx: Transaction): void {
+    this.selectedTx.set(tx);
+    this.inspectorAutoSync.set(shouldAutoSyncLineItems(tx.amountMinor, tx.items));
   }
 
   async openRecurringModal(): Promise<void> {
@@ -904,7 +916,7 @@ export class RecordsPage {
     await modal.present();
     const { data, role } = await modal.onWillDismiss<Transaction>();
     if (role === 'saved' && data) {
-      this.selectedTx.set(data);
+      this.setInspectorSelection(data);
     }
   }
 
@@ -920,7 +932,7 @@ export class RecordsPage {
       occurredAt: new Date().toISOString(),
       items: copiedItems
     });
-    this.selectedTx.set(created);
+    this.setInspectorSelection(created);
   }
 
   async openRecordDetails(tx: Transaction): Promise<void> {

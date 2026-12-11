@@ -10,9 +10,10 @@ import {
   IonToolbar,
   ModalController
 } from '@ionic/angular/standalone';
-import { computeLineItemsTotalMinor, Transaction, TransactionLineItem } from '@fynvo/shared';
+import { computeLineItemsTotalMinor, shouldAutoSyncLineItems, Transaction, TransactionLineItem } from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor.component';
+import { SplitExpenseModalComponent } from '../splits/split-expense-modal.component';
 
 @Component({
   selector: 'app-record-detail-modal',
@@ -81,6 +82,15 @@ import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor
                 {{ formatSigned(tx) }}
               </strong>
             </div>
+
+            @if (tx.type === 'expense') {
+              <div class="split-cta-strip">
+                <ion-button size="small" fill="outline" expand="block" (click)="openSplitWithFriends(tx)">
+                  <ion-icon slot="start" name="people-outline"></ion-icon>
+                  Split with Friends
+                </ion-button>
+              </div>
+            }
           </div>
 
           <app-item-breakdown-editor
@@ -154,6 +164,9 @@ import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor
       font-size: 22px;
       font-weight: 800;
     }
+    .split-cta-strip {
+      margin-top: 10px;
+    }
   `]
 })
 export class RecordDetailModalComponent implements OnInit {
@@ -162,16 +175,15 @@ export class RecordDetailModalComponent implements OnInit {
 
   @Input({ required: true }) transactionId!: string;
 
-  readonly autoSyncTotal = signal(true);
+  readonly autoSyncTotal = signal(false);
   readonly liveTx = computed(() =>
     this.store.activeTransactions().find((t) => t.id === this.transactionId) ?? null
   );
 
   ngOnInit(): void {
     const tx = this.liveTx();
-    if (tx?.items && tx.items.length > 0) {
-      const itemsSum = computeLineItemsTotalMinor(tx.items);
-      this.autoSyncTotal.set(itemsSum === tx.amountMinor);
+    if (tx) {
+      this.autoSyncTotal.set(shouldAutoSyncLineItems(tx.amountMinor, tx.items));
     }
   }
 
@@ -235,6 +247,21 @@ export class RecordDetailModalComponent implements OnInit {
 
   async editParent(): Promise<void> {
     await this.modalCtrl.dismiss({ transaction: this.liveTx() }, 'edit');
+  }
+
+  async openSplitWithFriends(tx: Transaction): Promise<void> {
+    const modal = await this.modalCtrl.create({
+      component: SplitExpenseModalComponent,
+      componentProps: {
+        presetTitle: tx.note || this.txTitle(tx),
+        presetAmountMinor: tx.amountMinor,
+        presetItems: tx.items ?? [],
+        presetAccountId: tx.accountId,
+        presetCategoryId: tx.categoryId,
+        linkedTransactionId: tx.id
+      }
+    });
+    await modal.present();
   }
 
   async close(): Promise<void> {

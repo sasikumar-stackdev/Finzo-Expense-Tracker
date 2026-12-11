@@ -218,4 +218,53 @@ describe('FinanceStore & Automation', () => {
     expect(afterDelete?.items?.length).toBe(1);
     expect(afterDelete?.amountMinor).toBe(35000);
   });
+
+  it('tracks Splitwise-style group expenses, pairwise balances, settlements, and simplified debts', async () => {
+    const selfId = store.selfSplitMemberId();
+    const alex = await store.saveSplitMember({ name: 'Alex Test', phoneOrUpi: 'alex@upi' });
+    const priya = await store.saveSplitMember({ name: 'Priya Test' });
+
+    const group = await store.saveSplitGroup({
+      name: 'Goa Trip Test',
+      memberIds: [selfId, alex.id, priya.id],
+      simplifyDebts: true
+    });
+
+    // You pay ₹300 split equally (₹100 each) => Alex owes you ₹100, Priya owes you ₹100
+    await store.saveSplitExpense({
+      groupId: group.id,
+      title: 'Hotel Dinner',
+      totalMinor: 30000,
+      splitMode: 'equal',
+      payers: [{ memberId: selfId, paidMinor: 30000 }],
+      shares: [
+        { memberId: selfId, owedMinor: 10000 },
+        { memberId: alex.id, owedMinor: 10000 },
+        { memberId: priya.id, owedMinor: 10000 }
+      ],
+      occurredAt: new Date().toISOString()
+    });
+
+    expect(store.splitBalancesByMember().get(alex.id)).toBe(10000);
+    expect(store.splitBalancesByMember().get(priya.id)).toBe(10000);
+    expect(store.getGroupSelfNetMinor(group.id)).toBe(20000);
+    expect(store.getGroupDebts(group.id).length).toBe(2);
+
+    // Alex pays you back ₹100 (recorded in personal ledger too)
+    const cash = store.activeAccounts()[0]!;
+    const settlement = await store.settleUpMember({
+      otherMemberId: alex.id,
+      amountMinor: 10000,
+      direction: 'they_paid',
+      groupId: group.id,
+      accountId: cash.id,
+      recordInLedger: true,
+      note: 'UPI settlement'
+    });
+
+    expect(settlement.isSettlement).toBeTrue();
+    expect(settlement.linkedTransactionId).toBeTruthy();
+    expect(store.splitBalancesByMember().get(alex.id) ?? 0).toBe(0);
+    expect(store.getGroupSelfNetMinor(group.id)).toBe(10000);
+  });
 });

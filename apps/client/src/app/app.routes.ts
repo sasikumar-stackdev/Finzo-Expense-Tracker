@@ -27,6 +27,10 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/categories/categories.page').then((m) => m.CategoriesPage)
       },
       {
+        path: 'splits',
+        loadComponent: () => import('./features/splits/splits.page').then((m) => m.SplitsPage)
+      },
+      {
         path: 'settings',
         loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage)
       },

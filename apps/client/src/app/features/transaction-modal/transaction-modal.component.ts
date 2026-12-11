@@ -19,12 +19,14 @@ import {
   evaluateCalculatorExpression,
   minorToMajor,
   parseMajorToMinor,
+  shouldAutoSyncLineItems,
   Transaction,
   TransactionLineItem,
   TransactionType
 } from '@fynvo/shared';
 import { FinanceStore } from '../../core/finance.store';
 import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor.component';
+import { SplitExpenseModalComponent } from '../splits/split-expense-modal.component';
 
 @Component({
   selector: 'app-transaction-modal',
@@ -150,7 +152,7 @@ import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor
 
         <!-- Optional In-Detail Itemized Breakdown -->
         <div class="details-toggle-bar">
-          <button type="button" class="details-toggle-btn" (click)="showItemsEditor.set(!showItemsEditor())">
+          <button type="button" class="details-toggle-btn" (click)="toggleItemsEditor()">
             <ion-icon name="list-outline"></ion-icon>
             <span>{{ items().length > 0 ? 'Itemized Details (' + items().length + ')' : 'Add Itemized Details' }}</span>
             @if (items().length > 0) {
@@ -170,6 +172,13 @@ import { ItemBreakdownEditorComponent } from '../../shared/item-breakdown-editor
             (autoSyncTotalChange)="autoSyncItemsTotal.set($event)"
             (syncTotalRequested)="applyItemsTotal($event)"
           ></app-item-breakdown-editor>
+        }
+
+        @if (txType() === 'expense' && evaluatedMinor() > 0) {
+          <ion-button size="small" fill="outline" expand="block" (click)="openSplitWithFriends()">
+            <ion-icon slot="start" name="people-outline"></ion-icon>
+            Split with Friends ({{ store.formatMoney(evaluatedMinor()) }})
+          </ion-button>
         }
 
         <!-- Calculator Display -->
@@ -493,11 +502,10 @@ export class TransactionModalComponent implements OnInit {
       this.occurredAtLocal.set(toLocalInputValue(new Date(this.existing.occurredAt)));
       this.expression.set(String(minorToMajor(this.existing.amountMinor, this.store.settings().decimalPlaces)));
       this.showCategoryGrid.set(false);
+      this.autoSyncItemsTotal.set(shouldAutoSyncLineItems(this.existing.amountMinor, this.existing.items));
       if (this.existing.items && this.existing.items.length > 0) {
         this.items.set([...this.existing.items]);
         this.showItemsEditor.set(true);
-        const itemsSum = computeLineItemsTotalMinor(this.existing.items);
-        this.autoSyncItemsTotal.set(itemsSum === this.existing.amountMinor);
       }
     } else if (this.presetDraft) {
       this.txType.set(this.presetDraft.type);
@@ -507,6 +515,7 @@ export class TransactionModalComponent implements OnInit {
       this.note.set(this.presetDraft.note);
       this.occurredAtLocal.set(toLocalInputValue(new Date(this.presetDraft.occurredAt)));
       this.expression.set(String(minorToMajor(this.presetDraft.amountMinor, this.store.settings().decimalPlaces)));
+      this.autoSyncItemsTotal.set(shouldAutoSyncLineItems(this.presetDraft.amountMinor));
       this.showCategoryGrid.set(false);
     } else {
       this.txType.set(this.presetType ?? 'expense');
@@ -566,6 +575,14 @@ export class TransactionModalComponent implements OnInit {
   pickCategory(id: string): void {
     this.categoryId.set(id);
     this.showCategoryGrid.set(false);
+  }
+
+  toggleItemsEditor(): void {
+    const next = !this.showItemsEditor();
+    this.showItemsEditor.set(next);
+    if (next && this.items().length === 0) {
+      this.autoSyncItemsTotal.set(shouldAutoSyncLineItems(this.evaluatedMinor(), []));
+    }
   }
 
   onItemsChange(nextItems: TransactionLineItem[]): void {
@@ -634,6 +651,23 @@ export class TransactionModalComponent implements OnInit {
     if (!this.existing) return;
     await this.store.deleteTransaction(this.existing.id);
     await this.modalCtrl.dismiss(null, 'deleted');
+  }
+
+  async openSplitWithFriends(): Promise<void> {
+    const catName =
+      this.store.activeCategories().find((c) => c.id === this.categoryId())?.name ?? 'Shared Expense';
+    const modal = await this.modalCtrl.create({
+      component: SplitExpenseModalComponent,
+      componentProps: {
+        presetTitle: this.note().trim() || catName,
+        presetAmountMinor: this.evaluatedMinor(),
+        presetItems: this.items(),
+        presetAccountId: this.accountId(),
+        presetCategoryId: this.categoryId(),
+        linkedTransactionId: this.existing?.id ?? null
+      }
+    });
+    await modal.present();
   }
 
   async cancel(): Promise<void> {

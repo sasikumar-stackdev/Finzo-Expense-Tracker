@@ -180,6 +180,41 @@ export class ExportService {
     return parsed;
   }
 
+  async shareSplitSummary(title: string, summaryText: string): Promise<'shared' | 'copied' | 'failed'> {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await Share.share({
+          title,
+          text: summaryText,
+          dialogTitle: title
+        });
+        return 'shared';
+      } catch {
+        // Fallback to clipboard below if share sheet fails or is unavailable
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text: summaryText });
+        return 'shared';
+      } catch {
+        // Fall through to clipboard copy if user dismissed or web share unsupported
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(summaryText);
+        return 'copied';
+      } catch {
+        return 'failed';
+      }
+    }
+
+    return 'failed';
+  }
+
   private async saveTextFile(
     filename: string,
     content: string,

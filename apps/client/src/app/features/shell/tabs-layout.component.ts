@@ -303,6 +303,7 @@ export class TabsLayoutComponent {
     { path: '/tabs/records', label: 'Records', icon: 'receipt-outline' },
     { path: '/tabs/analysis', label: 'Analysis', icon: 'pie-chart-outline' },
     { path: '/tabs/budgets', label: 'Budgets', icon: 'calculator-outline' },
+    { path: '/tabs/splits', label: 'Splits', icon: 'people-outline' },
     { path: '/tabs/accounts', label: 'Accounts', icon: 'wallet-outline' },
     { path: '/tabs/categories', label: 'Categories', icon: 'layers-outline' },
     { path: '/tabs/settings', label: 'Settings & Sync', icon: 'settings-outline' }
@@ -312,8 +313,8 @@ export class TabsLayoutComponent {
     { tab: 'records', path: '/tabs/records', label: 'Records', icon: 'receipt-outline' },
     { tab: 'analysis', path: '/tabs/analysis', label: 'Analysis', icon: 'pie-chart-outline' },
     { tab: 'budgets', path: '/tabs/budgets', label: 'Budgets', icon: 'calculator-outline' },
-    { tab: 'accounts', path: '/tabs/accounts', label: 'Accounts', icon: 'wallet-outline' },
-    { tab: 'categories', path: '/tabs/categories', label: 'Categories', icon: 'layers-outline' }
+    { tab: 'splits', path: '/tabs/splits', label: 'Splits', icon: 'people-outline' },
+    { tab: 'accounts', path: '/tabs/accounts', label: 'Accounts', icon: 'wallet-outline' }
   ];
 
   isActiveRoute(path: string): boolean {

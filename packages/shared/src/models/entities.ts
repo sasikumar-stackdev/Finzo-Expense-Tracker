@@ -124,6 +124,55 @@ export interface CaptureIngestResponse {
   transaction?: Transaction;
 }
 
+export type SplitMode = 'equal' | 'exact' | 'percent' | 'shares' | 'itemized';
+
+export interface SplitMember extends SyncableEntity {
+  name: string;
+  phoneOrUpi?: string;
+  isSelf?: boolean;
+  sortOrder: number;
+}
+
+export interface SplitGroup extends SyncableEntity {
+  name: string;
+  icon: string;
+  color: string;
+  memberIds: string[];
+  simplifyDebts: boolean;
+}
+
+export interface SplitPayer {
+  memberId: string;
+  paidMinor: number;
+}
+
+export interface SplitShare {
+  memberId: string;
+  owedMinor: number;
+  weightOrPercent?: number;
+}
+
+export interface SplitItemAssignment {
+  itemId: string;
+  title: string;
+  amountMinor: number;
+  sharedByMemberIds: string[];
+}
+
+export interface SplitExpense extends SyncableEntity {
+  groupId: string | null;
+  title: string;
+  totalMinor: number;
+  splitMode: SplitMode;
+  payers: SplitPayer[];
+  shares: SplitShare[];
+  itemAssignments?: SplitItemAssignment[];
+  isSettlement?: boolean;
+  occurredAt: string;
+  note: string;
+  linkedTransactionId?: string | null;
+}
+
 export interface BackupPayload {
   version: number;
   exportedAt: string;
@@ -133,6 +182,9 @@ export interface BackupPayload {
   transactions: Transaction[];
   budgets: Budget[];
   recurringRules?: RecurringRule[];
+  splitMembers?: SplitMember[];
+  splitGroups?: SplitGroup[];
+  splitExpenses?: SplitExpense[];
 }
 
 export interface SyncChangeSet {

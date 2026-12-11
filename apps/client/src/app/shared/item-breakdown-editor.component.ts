@@ -34,24 +34,44 @@ import { createUuid } from '../core/seed';
       </div>
 
       @if (items.length > 0) {
-        <div class="reconcile-bar">
-          <span>
-            Items Sum: <strong class="mm-num">{{ store.formatMoney(itemsTotalMinor()) }}</strong>
-          </span>
-
-          @if (autoSyncTotal || remainingMinor() === 0) {
-            <span class="status-pill matched">
-              <ion-icon name="checkmark-circle-outline"></ion-icon>
-              Matched
+        <div class="reconcile-card">
+          <div class="reconcile-top">
+            <span class="reconcile-sum">
+              Items Sum: <strong class="mm-num">{{ store.formatMoney(itemsTotalMinor()) }}</strong>
             </span>
-          } @else {
-            <div class="diff-group">
-              <span class="status-pill diff">
-                {{ remainingMinor() > 0 ? 'Unassigned: ' + store.formatMoney(remainingMinor()) : 'Over: ' + store.formatMoney(-remainingMinor()) }}
+
+            @if (autoSyncTotal || (overallAmountMinor > 0 && remainingMinor() === 0)) {
+              <span class="status-pill matched">
+                <ion-icon name="checkmark-circle-outline"></ion-icon>
+                Matched
               </span>
-              <button type="button" class="apply-sum-btn" (click)="syncTotalRequested.emit(itemsTotalMinor())">
-                Use Sum
-              </button>
+            } @else if (overallAmountMinor > 0 && remainingMinor() > 0) {
+              <span class="status-pill diff">
+                Remaining: {{ store.formatMoney(remainingMinor()) }}
+              </span>
+            } @else if (overallAmountMinor > 0 && remainingMinor() < 0) {
+              <span class="status-pill over">
+                Over by {{ store.formatMoney(-remainingMinor()) }}
+              </span>
+            }
+          </div>
+
+          @if (!autoSyncTotal && !(overallAmountMinor > 0 && remainingMinor() === 0) && (overallAmountMinor > 0 || itemsTotalMinor() > 0)) {
+            <div class="reconcile-actions">
+              @if (overallAmountMinor > 0 && remainingMinor() > 0) {
+                <button type="button" class="reconcile-btn primary" (click)="addRemainingItem()">
+                  + Add {{ store.formatMoney(remainingMinor()) }} Tax / Fee
+                </button>
+              } @else if (overallAmountMinor > 0 && remainingMinor() < 0) {
+                <button type="button" class="reconcile-btn discount" (click)="addRemainingDiscount()">
+                  − Add {{ store.formatMoney(-remainingMinor()) }} Discount
+                </button>
+              }
+              @if (itemsTotalMinor() > 0) {
+                <button type="button" class="reconcile-btn secondary" (click)="syncTotalRequested.emit(itemsTotalMinor())">
+                  Set Total = {{ store.formatMoney(itemsTotalMinor()) }}
+                </button>
+              }
             </div>
           }
         </div>
@@ -65,13 +85,18 @@ import { createUuid } from '../core/seed';
                   @if ((item.quantity ?? 1) !== 1) {
                     <span class="qty-pill">×{{ item.quantity }}</span>
                   }
+                  @if (item.amountMinor < 0) {
+                    <span class="discount-pill">Discount</span>
+                  }
                 </div>
                 @if (item.note) {
                   <div class="item-note mm-muted">{{ item.note }}</div>
                 }
               </div>
 
-              <span class="item-amount mm-num">{{ store.formatMoney(item.amountMinor) }}</span>
+              <span class="item-amount mm-num" [class.mm-amount-income]="item.amountMinor < 0">
+                {{ store.formatMoney(item.amountMinor) }}
+              </span>
 
               <div class="item-actions">
                 <ion-button
@@ -123,16 +148,44 @@ import { createUuid } from '../core/seed';
             (keydown.enter)="submitItem($event)"
           />
           <input
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
+            inputmode="decimal"
             class="mm-input amt-input"
-            [placeholder]="'Amount (' + store.settings().currencySymbol + ')'"
+            [placeholder]="amountPlaceholder()"
             aria-label="Item amount"
             [ngModel]="amountInput()"
-            (ngModelChange)="amountInput.set($event)"
+            (ngModelChange)="onAmountInputChange($event)"
             (keydown.enter)="submitItem($event)"
           />
+        </div>
+
+        <div class="mode-chips-row">
+          <button
+            type="button"
+            class="mode-chip"
+            [class.active]="multiplyByQty()"
+            (click)="multiplyByQty.set(!multiplyByQty())"
+          >
+            {{ multiplyByQty() ? 'Rate × Qty' : 'Fixed Total' }}
+          </button>
+
+          <button
+            type="button"
+            class="mode-chip"
+            [class.discount-active]="isDiscountMode()"
+            (click)="toggleDiscountMode()"
+          >
+            {{ isDiscountMode() ? '− Discount / Coupon (ON)' : '− Discount / Coupon' }}
+          </button>
+
+          @if (previewLineMinor() !== 0) {
+            <span class="preview-chip mm-num" [class.is-discount]="previewLineMinor() < 0">
+              @if (multiplyByQty() && parsedQty() !== 1) {
+                {{ parsedQty() }} × {{ store.formatMoney(parsedAbsInputMinor()) }} =
+              }
+              {{ store.formatMoney(previewLineMinor()) }}
+            </span>
+          }
         </div>
 
         <div class="form-row-bottom">
@@ -212,21 +265,30 @@ import { createUuid } from '../core/seed';
       --checkbox-background-checked: var(--ion-color-primary);
       --border-color-checked: var(--ion-color-primary);
     }
-    .reconcile-bar {
+    .reconcile-card {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
+      flex-direction: column;
       gap: 8px;
-      padding: 7px 10px;
+      padding: 9px 11px;
       border-radius: 10px;
       background: var(--mm-surface);
       border: 1px solid var(--mm-border);
       font-size: 12px;
     }
-    .diff-group {
-      display: inline-flex;
+    .reconcile-top {
+      display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .reconcile-sum {
+      color: var(--mm-text);
+    }
+    .reconcile-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
     }
     .status-pill {
@@ -235,26 +297,111 @@ import { createUuid } from '../core/seed';
       gap: 4px;
       font-size: 11px;
       font-weight: 700;
-      padding: 2px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
+      line-height: 1.2;
     }
     .status-pill.matched {
-      background: color-mix(in srgb, var(--mm-income) 14%, transparent);
+      background: color-mix(in srgb, var(--mm-income) 15%, var(--mm-surface));
       color: var(--mm-income);
+      border: 1px solid color-mix(in srgb, var(--mm-income) 30%, transparent);
     }
     .status-pill.diff {
-      background: color-mix(in srgb, var(--ion-color-warning) 16%, transparent);
-      color: var(--ion-color-warning);
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b55;
     }
-    .apply-sum-btn {
-      padding: 2px 8px;
+    .status-pill.over {
+      background: color-mix(in srgb, var(--mm-expense) 13%, var(--mm-surface));
+      color: var(--mm-expense);
+      border: 1px solid color-mix(in srgb, var(--mm-expense) 30%, transparent);
+    }
+    :host-context(.ion-palette-dark) .status-pill.diff {
+      background: #33250f;
+      color: #fcd34d;
+      border: 1px solid #f59e0b44;
+    }
+    .reconcile-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 10px;
       border-radius: 8px;
-      border: 1px solid var(--ion-color-primary);
-      background: transparent;
-      color: var(--mm-accent-readable);
-      font-size: 11px;
+      font-family: inherit;
+      font-size: 11.5px;
       font-weight: 700;
+      line-height: 1.25;
       cursor: pointer;
+      transition: opacity 0.14s ease, transform 0.1s ease;
+    }
+    .reconcile-btn:active {
+      transform: scale(0.97);
+    }
+    .reconcile-btn.primary {
+      background: color-mix(in srgb, var(--ion-color-primary) 14%, var(--mm-surface));
+      color: var(--mm-accent-readable);
+      border: 1px solid color-mix(in srgb, var(--ion-color-primary) 42%, var(--mm-border));
+    }
+    .reconcile-btn.secondary {
+      background: var(--mm-surface-elevated);
+      color: var(--mm-text);
+      border: 1px solid var(--mm-border);
+    }
+    .reconcile-btn.discount {
+      background: color-mix(in srgb, var(--mm-income) 14%, var(--mm-surface));
+      color: var(--mm-income);
+      border: 1px solid color-mix(in srgb, var(--mm-income) 40%, var(--mm-border));
+    }
+    .discount-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--mm-income) 15%, var(--mm-surface));
+      color: var(--mm-income);
+      border: 1px solid color-mix(in srgb, var(--mm-income) 28%, transparent);
+      flex-shrink: 0;
+    }
+    .mode-chips-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mode-chip {
+      appearance: none;
+      -webkit-appearance: none;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--mm-border);
+      background: var(--mm-surface);
+      color: var(--mm-text-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .mode-chip.active {
+      border-color: color-mix(in srgb, var(--ion-color-primary) 50%, var(--mm-border));
+      background: color-mix(in srgb, var(--ion-color-primary) 14%, var(--mm-surface));
+      color: var(--mm-accent-readable);
+    }
+    .mode-chip.discount-active {
+      border-color: color-mix(in srgb, var(--mm-income) 50%, var(--mm-border));
+      background: color-mix(in srgb, var(--mm-income) 15%, var(--mm-surface));
+      color: var(--mm-income);
+    }
+    .preview-chip {
+      margin-left: auto;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--mm-text);
+    }
+    .preview-chip.is-discount {
+      color: var(--mm-income);
     }
     .items-list {
       display: flex;
@@ -398,6 +545,8 @@ export class ItemBreakdownEditorComponent {
   readonly qtyInput = signal<number | string>(1);
   readonly amountInput = signal<number | string>('');
   readonly noteInput = signal('');
+  readonly multiplyByQty = signal<boolean>(true);
+  readonly isDiscountMode = signal<boolean>(false);
 
   itemsTotalMinor(): number {
     return computeLineItemsTotalMinor(this.items);
@@ -407,10 +556,54 @@ export class ItemBreakdownEditorComponent {
     return this.overallAmountMinor - this.itemsTotalMinor();
   }
 
+  parsedQty(): number {
+    const parsedQty = Number.parseFloat(String(this.qtyInput()));
+    return Number.isFinite(parsedQty) && parsedQty > 0 ? Math.round(parsedQty * 100) / 100 : 1;
+  }
+
+  parsedAbsInputMinor(): number {
+    const raw = String(this.amountInput()).trim();
+    const absRaw = raw.startsWith('-') ? raw.slice(1) : raw;
+    return Math.abs(parseMajorToMinor(absRaw, this.store.settings().decimalPlaces));
+  }
+
+  previewLineMinor(): number {
+    const base = this.parsedAbsInputMinor();
+    if (base <= 0) return 0;
+    const totalAbs = this.multiplyByQty() ? Math.round(base * this.parsedQty()) : base;
+    return this.isDiscountMode() ? -totalAbs : totalAbs;
+  }
+
+  amountPlaceholder(): string {
+    const sym = this.store.settings().currencySymbol;
+    if (this.isDiscountMode()) {
+      return `Discount (${sym})`;
+    }
+    return this.multiplyByQty() ? `Rate (${sym})` : `Total (${sym})`;
+  }
+
+  onAmountInputChange(value: string): void {
+    const str = String(value ?? '');
+    if (str.trimStart().startsWith('-')) {
+      this.isDiscountMode.set(true);
+    }
+    this.amountInput.set(str);
+  }
+
+  toggleDiscountMode(): void {
+    const next = !this.isDiscountMode();
+    this.isDiscountMode.set(next);
+    if (!next && String(this.amountInput()).trimStart().startsWith('-')) {
+      this.amountInput.set(String(this.amountInput()).trimStart().replace(/^-+/, ''));
+    }
+    if (next && !this.titleInput().trim()) {
+      this.titleInput.set('Discount / Coupon');
+    }
+  }
+
   canSubmit(): boolean {
     const title = this.titleInput().trim();
-    const amountMinor = parseMajorToMinor(this.amountInput(), this.store.settings().decimalPlaces);
-    return title.length > 0 && amountMinor > 0;
+    return title.length > 0 && this.previewLineMinor() !== 0;
   }
 
   onAutoSyncToggle(checked: boolean): void {
@@ -421,11 +614,47 @@ export class ItemBreakdownEditorComponent {
     }
   }
 
+  addRemainingItem(): void {
+    const rem = this.remainingMinor();
+    if (rem <= 0) return;
+    const entry: TransactionLineItem = {
+      id: createUuid(),
+      title: 'Tax / Fee / Misc',
+      amountMinor: rem,
+      quantity: 1
+    };
+    this.emitNextItems([...this.items, entry]);
+  }
+
+  addRemainingDiscount(): void {
+    const rem = this.remainingMinor();
+    if (rem >= 0) return;
+    const entry: TransactionLineItem = {
+      id: createUuid(),
+      title: 'Discount / Coupon',
+      amountMinor: rem,
+      quantity: 1
+    };
+    this.emitNextItems([...this.items, entry]);
+  }
+
   startEdit(item: TransactionLineItem): void {
     this.editingId.set(item.id);
     this.titleInput.set(item.title);
-    this.qtyInput.set(item.quantity ?? 1);
-    this.amountInput.set(minorToMajor(item.amountMinor, this.store.settings().decimalPlaces));
+    const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+    this.qtyInput.set(qty);
+    this.isDiscountMode.set(item.amountMinor < 0);
+
+    const dec = this.store.settings().decimalPlaces;
+    const absTotal = Math.abs(item.amountMinor);
+    const unitMinor = Math.round(absTotal / qty);
+    if (qty === 1 || Math.round(unitMinor * qty) === absTotal) {
+      this.multiplyByQty.set(true);
+      this.amountInput.set(minorToMajor(unitMinor, dec));
+    } else {
+      this.multiplyByQty.set(false);
+      this.amountInput.set(minorToMajor(absTotal, dec));
+    }
     this.noteInput.set(item.note ?? '');
   }
 
@@ -435,6 +664,8 @@ export class ItemBreakdownEditorComponent {
     this.qtyInput.set(1);
     this.amountInput.set('');
     this.noteInput.set('');
+    this.isDiscountMode.set(false);
+    this.multiplyByQty.set(true);
   }
 
   submitItem(event?: Event): void {
@@ -442,10 +673,8 @@ export class ItemBreakdownEditorComponent {
     if (!this.canSubmit()) return;
 
     const cleanTitle = this.titleInput().trim();
-    const amountMinor = parseMajorToMinor(this.amountInput(), this.store.settings().decimalPlaces);
-    const parsedQty = Number.parseFloat(String(this.qtyInput()));
-    const quantity =
-      Number.isFinite(parsedQty) && parsedQty > 0 ? Math.round(parsedQty * 100) / 100 : 1;
+    const amountMinor = this.previewLineMinor();
+    const quantity = this.parsedQty();
     const note = this.noteInput().trim();
 
     const entry: TransactionLineItem = {
@@ -461,10 +690,7 @@ export class ItemBreakdownEditorComponent {
       ? this.items.map((x) => (x.id === currentId ? entry : x))
       : [...this.items, entry];
 
-    this.itemsChange.emit(next);
-    if (this.autoSyncTotal) {
-      this.syncTotalRequested.emit(computeLineItemsTotalMinor(next));
-    }
+    this.emitNextItems(next);
     this.resetForm();
   }
 
@@ -473,6 +699,10 @@ export class ItemBreakdownEditorComponent {
     if (this.editingId() === id) {
       this.resetForm();
     }
+    this.emitNextItems(next);
+  }
+
+  private emitNextItems(next: TransactionLineItem[]): void {
     this.itemsChange.emit(next);
     const total = computeLineItemsTotalMinor(next);
     if (this.autoSyncTotal && next.length > 0 && total > 0) {
